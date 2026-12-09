@@ -1,0 +1,432 @@
+{
+  "episode_id": "ep_20261211_01",
+  "title": "When Your Boss Schedules a 4:59 PM Call",
+  "set": "office",
+  "lighting": "office_cool",
+  "fps": 30,
+  "duration_frames": 715,
+  "audio_file": "tmp/preview/preview_mix.wav",
+  "cast": [
+    {
+      "slot": "a",
+      "character": "sam"
+    },
+    {
+      "slot": "b",
+      "character": "boss"
+    }
+  ],
+  "beats": [
+    {
+      "id": "b1",
+      "speaker": "b",
+      "text": "Quick five-minute sync before you log off?",
+      "start_frame": 8,
+      "end_frame": 96,
+      "camera": "wide_establishing",
+      "expressions": {
+        "a": "deadpan",
+        "b": "smug"
+      },
+      "emotes": {
+        "a": "slump",
+        "b": "lean_in"
+      },
+      "sfx": "ding",
+      "punch_word": "five-minute",
+      "words": [
+        {
+          "word": "Quick",
+          "start_frame": 10,
+          "end_frame": 19
+        },
+        {
+          "word": "five-minute",
+          "start_frame": 20,
+          "end_frame": 35
+        },
+        {
+          "word": "sync",
+          "start_frame": 36,
+          "end_frame": 45
+        },
+        {
+          "word": "before",
+          "start_frame": 45,
+          "end_frame": 54
+        },
+        {
+          "word": "you",
+          "start_frame": 55,
+          "end_frame": 58
+        },
+        {
+          "word": "log",
+          "start_frame": 58,
+          "end_frame": 65
+        },
+        {
+          "word": "off?",
+          "start_frame": 66,
+          "end_frame": 77
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "speaker": "a",
+      "text": "It is 4:59 on a Friday and my backpack is on.",
+      "start_frame": 101,
+      "end_frame": 203,
+      "camera": "closeup_a",
+      "expressions": {
+        "a": "deadpan",
+        "b": "smug"
+      },
+      "emotes": {
+        "a": "shake_head",
+        "b": "idle_bob"
+      },
+      "sfx": null,
+      "punch_word": "4:59",
+      "words": [
+        {
+          "word": "It",
+          "start_frame": 104,
+          "end_frame": 109
+        },
+        {
+          "word": "is",
+          "start_frame": 110,
+          "end_frame": 113
+        },
+        {
+          "word": "4:59",
+          "start_frame": 114,
+          "end_frame": 138
+        },
+        {
+          "word": "on",
+          "start_frame": 138,
+          "end_frame": 141
+        },
+        {
+          "word": "a",
+          "start_frame": 141,
+          "end_frame": 143
+        },
+        {
+          "word": "Friday",
+          "start_frame": 143,
+          "end_frame": 159
+        },
+        {
+          "word": "and",
+          "start_frame": 161,
+          "end_frame": 165
+        },
+        {
+          "word": "my",
+          "start_frame": 165,
+          "end_frame": 170
+        },
+        {
+          "word": "backpack",
+          "start_frame": 170,
+          "end_frame": 186
+        },
+        {
+          "word": "is",
+          "start_frame": 186,
+          "end_frame": 190
+        },
+        {
+          "word": "on.",
+          "start_frame": 190,
+          "end_frame": 199
+        }
+      ]
+    },
+    {
+      "id": "b3",
+      "speaker": "b",
+      "text": "Love the hustle! Just three tiny slides to align our synergy.",
+      "start_frame": 208,
+      "end_frame": 359,
+      "camera": "over_shoulder_b",
+      "expressions": {
+        "a": "eye_roll",
+        "b": "laughing"
+      },
+      "emotes": {
+        "a": "facepalm",
+        "b": "talk_bounce"
+      },
+      "sfx": "pop",
+      "punch_word": "synergy",
+      "words": [
+        {
+          "word": "Love",
+          "start_frame": 211,
+          "end_frame": 221
+        },
+        {
+          "word": "the",
+          "start_frame": 221,
+          "end_frame": 224
+        },
+        {
+          "word": "hustle!",
+          "start_frame": 224,
+          "end_frame": 240
+        },
+        {
+          "word": "Just",
+          "start_frame": 264,
+          "end_frame": 272
+        },
+        {
+          "word": "three",
+          "start_frame": 272,
+          "end_frame": 279
+        },
+        {
+          "word": "tiny",
+          "start_frame": 280,
+          "end_frame": 290
+        },
+        {
+          "word": "slides",
+          "start_frame": 291,
+          "end_frame": 303
+        },
+        {
+          "word": "to",
+          "start_frame": 304,
+          "end_frame": 307
+        },
+        {
+          "word": "align",
+          "start_frame": 307,
+          "end_frame": 318
+        },
+        {
+          "word": "our",
+          "start_frame": 319,
+          "end_frame": 322
+        },
+        {
+          "word": "synergy.",
+          "start_frame": 322,
+          "end_frame": 340
+        }
+      ]
+    },
+    {
+      "id": "b4",
+      "speaker": "a",
+      "text": "Last time your three slides lasted until Tuesday.",
+      "start_frame": 364,
+      "end_frame": 442,
+      "camera": "two_shot",
+      "expressions": {
+        "a": "angry",
+        "b": "neutral"
+      },
+      "emotes": {
+        "a": "lean_in",
+        "b": "idle_bob"
+      },
+      "sfx": "whoosh",
+      "punch_word": "Tuesday",
+      "words": [
+        {
+          "word": "Last",
+          "start_frame": 367,
+          "end_frame": 378
+        },
+        {
+          "word": "time",
+          "start_frame": 378,
+          "end_frame": 383
+        },
+        {
+          "word": "your",
+          "start_frame": 383,
+          "end_frame": 386
+        },
+        {
+          "word": "three",
+          "start_frame": 387,
+          "end_frame": 393
+        },
+        {
+          "word": "slides",
+          "start_frame": 393,
+          "end_frame": 405
+        },
+        {
+          "word": "lasted",
+          "start_frame": 405,
+          "end_frame": 418
+        },
+        {
+          "word": "until",
+          "start_frame": 418,
+          "end_frame": 424
+        },
+        {
+          "word": "Tuesday.",
+          "start_frame": 425,
+          "end_frame": 439
+        }
+      ]
+    },
+    {
+      "id": "b5",
+      "speaker": "b",
+      "text": "Great point! Let's circle back by scheduling a pre-sync right now.",
+      "start_frame": 447,
+      "end_frame": 601,
+      "camera": "dutch_twist",
+      "expressions": {
+        "a": "panic",
+        "b": "smug"
+      },
+      "emotes": {
+        "a": "jump_shock",
+        "b": "talk_bounce"
+      },
+      "sfx": "record_scratch",
+      "punch_word": "pre-sync",
+      "words": [
+        {
+          "word": "Great",
+          "start_frame": 450,
+          "end_frame": 460
+        },
+        {
+          "word": "point!",
+          "start_frame": 460,
+          "end_frame": 474
+        },
+        {
+          "word": "Let's",
+          "start_frame": 498,
+          "end_frame": 507
+        },
+        {
+          "word": "circle",
+          "start_frame": 507,
+          "end_frame": 517
+        },
+        {
+          "word": "back",
+          "start_frame": 517,
+          "end_frame": 525
+        },
+        {
+          "word": "by",
+          "start_frame": 526,
+          "end_frame": 529
+        },
+        {
+          "word": "scheduling",
+          "start_frame": 530,
+          "end_frame": 545
+        },
+        {
+          "word": "a",
+          "start_frame": 545,
+          "end_frame": 547
+        },
+        {
+          "word": "pre-sync",
+          "start_frame": 548,
+          "end_frame": 563
+        },
+        {
+          "word": "right",
+          "start_frame": 563,
+          "end_frame": 570
+        },
+        {
+          "word": "now.",
+          "start_frame": 570,
+          "end_frame": 580
+        }
+      ]
+    },
+    {
+      "id": "b6",
+      "speaker": "a",
+      "text": "Suddenly my Wi-Fi just moved to another continent.",
+      "start_frame": 612,
+      "end_frame": 703,
+      "camera": "punch_in_zoom",
+      "expressions": {
+        "a": "deadpan",
+        "b": "shocked"
+      },
+      "emotes": {
+        "a": "slow_turn",
+        "b": "jump_shock"
+      },
+      "sfx": "vine_boom",
+      "punch_word": "continent",
+      "words": [
+        {
+          "word": "Suddenly",
+          "start_frame": 615,
+          "end_frame": 629
+        },
+        {
+          "word": "my",
+          "start_frame": 629,
+          "end_frame": 634
+        },
+        {
+          "word": "Wi-Fi",
+          "start_frame": 634,
+          "end_frame": 651
+        },
+        {
+          "word": "just",
+          "start_frame": 651,
+          "end_frame": 660
+        },
+        {
+          "word": "moved",
+          "start_frame": 660,
+          "end_frame": 668
+        },
+        {
+          "word": "to",
+          "start_frame": 668,
+          "end_frame": 672
+        },
+        {
+          "word": "another",
+          "start_frame": 672,
+          "end_frame": 682
+        },
+        {
+          "word": "continent.",
+          "start_frame": 683,
+          "end_frame": 698
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "youtube_title": "The 4:59 PM 'Quick Sync' Trap #Shorts",
+    "youtube_description": "Never trust a five-minute meeting on a Friday.\n\n#Shorts #Comedy #OfficeHumor #AnimatedShorts",
+    "youtube_tags": [
+      "shorts",
+      "animated comedy",
+      "office humor",
+      "relatable"
+    ],
+    "instagram_caption": "It is NEVER five minutes. Tag the coworker who does this.\n\n#reels #animatedcomedy #officehumor #funnyshorts #relatable"
+  }
+}

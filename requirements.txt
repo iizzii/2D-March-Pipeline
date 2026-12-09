@@ -1,0 +1,9 @@
+google-genai>=1.0.0
+pydantic>=2.7.0
+python-dotenv>=1.0.1
+edge-tts>=6.1.12
+pillow>=10.3.0
+numpy>=1.26.0
+requests>=2.32.0
+google-api-python-client>=2.140.0
+google-auth-oauthlib>=1.2.1

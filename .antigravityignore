@@ -1,0 +1,16 @@
+node_modules/
+out/
+tmp/
+logs/
+.venv/
+__pycache__/
+secrets/
+.env
+*.mp4
+*.wav
+*.mp3
+*.png
+*.jpg
+.agents/skills/cartoon-3d-short/references/frames/
+.agents/skills/cartoon-3d-short/references/sheets/
+package-lock.json

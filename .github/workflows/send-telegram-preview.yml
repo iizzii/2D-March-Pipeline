@@ -1,0 +1,73 @@
+name: Send Preview Video to Telegram
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag containing the MP4 asset'
+        required: true
+        type: string
+      asset_name:
+        description: 'MP4 asset filename inside the release'
+        required: true
+        type: string
+      caption:
+        description: 'Telegram video caption'
+        required: false
+        default: '2D-March-Pipeline Preview Short'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  send-telegram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download preview MP4 from GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/tg_preview
+          gh release download "${{ github.event.inputs.release_tag }}" \
+            -R "${{ github.repository }}" \
+            -p "${{ github.event.inputs.asset_name }}" \
+            -D /tmp/tg_preview \
+            --clobber
+          ls -lh "/tmp/tg_preview/${{ github.event.inputs.asset_name }}"
+
+      - name: Send video to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ASSET_NAME: ${{ github.event.inputs.asset_name }}
+          CAPTION: ${{ github.event.inputs.caption }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, subprocess
+          token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
+          chat_id = os.environ["TELEGRAM_CHAT_ID"].strip()
+          mp4 = f"/tmp/tg_preview/{os.environ['ASSET_NAME']}"
+          caption = os.environ.get("CAPTION", "Preview Short")
+
+          res = subprocess.check_output(
+              [
+                  "curl", "-sS", "-X", "POST",
+                  f"https://api.telegram.org/bot{token}/sendVideo",
+                  "-F", f"chat_id={chat_id}",
+                  "-F", f"caption={caption}",
+                  "-F", "width=1080",
+                  "-F", "height=1920",
+                  "-F", "supports_streaming=true",
+                  "-F", f"video=@{mp4};type=video/mp4",
+              ],
+              text=True,
+          )
+          data = json.loads(res)
+          if not data.get("ok"):
+              print(f"Telegram API error: {data}", file=sys.stderr)
+              sys.exit(1)
+          msg_id = data["result"]["message_id"]
+          print(f"Sent to Telegram successfully (message_id={msg_id}).")
+          PY
