@@ -1,4 +1,20 @@
 {
   "version": 1,
-  "episodes": []
+  "episodes": [
+    {
+      "episode_id": "ep_ricks_flagship_01",
+      "created_date": "2026-12-10",
+      "publish_date": "2026-12-10",
+      "world": "underground_cutaway",
+      "cast": [
+        "inmate",
+        "warden",
+        "guard"
+      ],
+      "title": "Why This Prisoner Dug Straight Toward the Vault",
+      "premise_summary": "Why This Prisoner Dug Straight Toward the Vault",
+      "punchline_summary": "Leaving the warden one loud surprise inside the tunnel.",
+      "topic_category": "heist_loophole"
+    }
+  ]
 }

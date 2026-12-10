@@ -1,5 +1,35 @@
 {
   "version": 1,
   "timezone": "Asia/Kolkata",
-  "items": []
+  "items": [
+    {
+      "episode_id": "ep_ricks_flagship_01",
+      "publish_date": "2026-12-10",
+      "release_tag": "batch-2026-12-10-1533",
+      "asset_name": "ep_ricks_flagship_01.mp4",
+      "asset_download_url": "https://github.com/iizzii/2D-March-Pipeline/releases/download/batch-2026-12-10-1533/ep_ricks_flagship_01.mp4",
+      "youtube_title": "Why This Prisoner Dug Straight Toward the Vault #Shorts",
+      "youtube_description": "He dug toward the vault for six months on purpose. Watch the ending.\n\n#Shorts #AnimatedStories #PlotTwist #Heist",
+      "youtube_tags": [
+        "shorts",
+        "animated story",
+        "plot twist",
+        "prison escape",
+        "genius loophole"
+      ],
+      "instagram_caption": "He dug in the WRONG direction on purpose. Watch till the end.\n\n#reels #animatedshorts #plottwist #storytime #genius",
+      "youtube": {
+        "status": "queued",
+        "video_id": null,
+        "published_at": null,
+        "error": null
+      },
+      "instagram": {
+        "status": "queued",
+        "media_id": null,
+        "published_at": null,
+        "error": null
+      }
+    }
+  ]
 }
