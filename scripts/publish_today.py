@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""GitHub Actions idempotent daily publisher for YouTube Shorts + Instagram Reels (Graph API v21.0).
-Also commits state/queue.json updates and deletes expired GitHub Releases 3+ days after batch completion.
+"""GitHub Actions idempotent daily publisher for YouTube Shorts + Instagram Reels + Facebook Reels (Graph API v21.0).
+Also posts optional viral first comments on each platform, commits state/queue.json updates, and cleans up
+expired GitHub Releases 3+ days after batch completion.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 QUEUE_PATH = ROOT / "state" / "queue.json"
 IST = ZoneInfo("Asia/Kolkata")
 GRAPH_API = "https://graph.facebook.com/v21.0"
+RUPLOAD_API = "https://rupload.facebook.com/video-upload/v21.0"
 
 
 def utc_now_iso() -> str:
@@ -36,6 +37,13 @@ def parse_iso_utc(val: str | None) -> datetime | None:
         return datetime.fromisoformat(val.replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def ensure_platform_slot(item: dict[str, Any], name: str) -> dict[str, Any]:
+    if name not in item or not isinstance(item[name], dict):
+        id_key = "media_id" if name == "instagram" else "video_id"
+        item[name] = {"status": "queued", id_key: None, "published_at": None, "error": None}
+    return item[name]
 
 
 def select_target_item(items: list[dict[str, Any]], today_ist: date, force_id: str, platforms: str) -> dict[str, Any] | None:
@@ -54,13 +62,16 @@ def select_target_item(items: list[dict[str, Any]], today_ist: date, force_id: s
             continue
         if pub_d > today_ist:
             continue
-        yt_queued = it.get("youtube", {}).get("status") == "queued"
-        ig_queued = it.get("instagram", {}).get("status") == "queued"
-        if platforms == "youtube" and not yt_queued:
+        yt_q = it.get("youtube", {}).get("status") == "queued"
+        ig_q = it.get("instagram", {}).get("status") == "queued"
+        fb_q = it.get("facebook", {}).get("status") == "queued"
+        if platforms == "youtube" and not yt_q:
             continue
-        if platforms == "instagram" and not ig_queued:
+        if platforms == "instagram" and not ig_q:
             continue
-        if not (yt_queued or ig_queued):
+        if platforms == "facebook" and not fb_q:
+            continue
+        if not (yt_q or ig_q or fb_q):
             continue
         candidates.append(it)
 
@@ -69,6 +80,7 @@ def select_target_item(items: list[dict[str, Any]], today_ist: date, force_id: s
 
 
 def publish_youtube(item: dict[str, Any], dry_run: bool) -> None:
+    slot = ensure_platform_slot(item, "youtube")
     client_id = os.getenv("YT_CLIENT_ID", "").strip()
     client_secret = os.getenv("YT_CLIENT_SECRET", "").strip()
     refresh_token = os.getenv("YT_REFRESH_TOKEN", "").strip()
@@ -84,10 +96,11 @@ def publish_youtube(item: dict[str, Any], dry_run: bool) -> None:
     desc = item.get("youtube_description") or ""
     if "#shorts" not in title.lower() and "#shorts" not in desc.lower():
         desc = f"{desc}\n\n#Shorts".strip()
-    tags = item.get("youtube_tags") or ["shorts", "animated comedy"]
+    tags = item.get("youtube_tags") or ["shorts", "animated story"]
+    first_comment = (item.get("youtube_comment") or "").strip()
 
     if dry_run:
-        print(f"[YouTube DRY RUN] Would download {item['release_tag']}/{item['asset_name']} and upload '{title}' ({privacy}).")
+        print(f"[YouTube DRY RUN] Would upload '{title}' ({privacy}) + first comment: {first_comment[:60]}")
         return
 
     dl_dir = Path("/tmp/publish")
@@ -122,7 +135,7 @@ def publish_youtube(item: dict[str, Any], dry_run: bool) -> None:
                 "title": title[:100],
                 "description": desc[:5000],
                 "tags": tags[:15],
-                "categoryId": "23",  # Comedy
+                "categoryId": "23",
             },
             "status": {
                 "privacyStatus": privacy,
@@ -146,16 +159,46 @@ def publish_youtube(item: dict[str, Any], dry_run: bool) -> None:
             "published_at": utc_now_iso(),
             "error": None,
         }
+
+        # Post optional viral first comment (requires youtube.force-ssl scope; non-fatal if absent)
+        if first_comment:
+            try:
+                youtube.commentThreads().insert(
+                    part="snippet",
+                    body={
+                        "snippet": {
+                            "videoId": video_id,
+                            "topLevelComment": {"snippet": {"textOriginal": first_comment}},
+                        }
+                    },
+                ).execute()
+                print(f"[YouTube] Posted viral first comment on {video_id}")
+            except Exception as c_exc:
+                print(f"[YouTube WARN] First comment skipped (check youtube.force-ssl scope): {c_exc}")
     except Exception as exc:
         err_msg = f"{type(exc).__name__}: {exc}"
         print(f"[YouTube ERROR] {err_msg}", file=sys.stderr)
-        item["youtube"]["error"] = err_msg[:500]
+        slot["error"] = err_msg[:500]
     finally:
         if local_mp4.exists():
             local_mp4.unlink(missing_ok=True)
 
 
+def preflight_video_url(video_url: str, label: str) -> None:
+    head = requests.head(video_url, allow_redirects=True, timeout=30)
+    ctype = (head.headers.get("Content-Type") or "").lower()
+    print(f"[{label}] Pre-flight HEAD {head.status_code} ({ctype})")
+    if head.status_code != 200 or ("video/mp4" not in ctype and "application/octet-stream" not in ctype):
+        hint = (
+            "Hint: GitHub Release asset URLs must be publicly accessible (public repo) for Meta servers to fetch video_url."
+            if head.status_code in (401, 403, 404)
+            else ""
+        )
+        raise RuntimeError(f"Pre-flight failed: HTTP {head.status_code}, Content-Type='{ctype}'. {hint}".strip())
+
+
 def publish_instagram(item: dict[str, Any], dry_run: bool) -> None:
+    slot = ensure_platform_slot(item, "instagram")
     access_token = os.getenv("IG_ACCESS_TOKEN", "").strip()
     ig_user_id = os.getenv("IG_USER_ID", "").strip()
 
@@ -165,32 +208,22 @@ def publish_instagram(item: dict[str, Any], dry_run: bool) -> None:
 
     video_url = item.get("asset_download_url", "").strip()
     caption = item.get("instagram_caption", "").strip()
+    first_comment = (item.get("instagram_comment") or "").strip()
 
-    # Pre-flight HEAD check (follows GitHub Release -> S3 redirects)
     try:
-        head = requests.head(video_url, allow_redirects=True, timeout=30)
-        ctype = (head.headers.get("Content-Type") or "").lower()
-        print(f"[Instagram] Pre-flight HEAD {head.status_code} ({ctype})")
-        if head.status_code != 200 or ("video/mp4" not in ctype and "application/octet-stream" not in ctype):
-            hint = (
-                "Hint: GitHub Release asset URLs must be publicly accessible (public repo) for Instagram servers to fetch video_url."
-                if head.status_code in (401, 403, 404)
-                else ""
-            )
-            raise RuntimeError(f"Pre-flight failed: HTTP {head.status_code}, Content-Type='{ctype}'. {hint}".strip())
+        preflight_video_url(video_url, "Instagram")
     except Exception as exc:
         err_msg = f"Pre-flight error: {exc}"
         print(f"[Instagram ERROR] {err_msg}", file=sys.stderr)
         if not dry_run:
-            item["instagram"]["error"] = err_msg[:500]
+            slot["error"] = err_msg[:500]
         return
 
     if dry_run:
-        print(f"[Instagram DRY RUN] Pre-flight OK. Would create REELS container for {video_url} and publish.")
+        print(f"[Instagram DRY RUN] Pre-flight OK. Would publish REELS + first comment: {first_comment[:60]}")
         return
 
     try:
-        # Step 1: Create Reels media container
         create_resp = requests.post(
             f"{GRAPH_API}/{ig_user_id}/media",
             data={
@@ -208,7 +241,6 @@ def publish_instagram(item: dict[str, Any], dry_run: bool) -> None:
         creation_id = create_json["id"]
         print(f"[Instagram] Container created: {creation_id}. Polling status...")
 
-        # Step 2: Poll every 12s up to 25 attempts (5 mins)
         finished = False
         for attempt in range(1, 26):
             time.sleep(12)
@@ -229,7 +261,6 @@ def publish_instagram(item: dict[str, Any], dry_run: bool) -> None:
         if not finished:
             raise RuntimeError(f"Timed out waiting for container {creation_id} after 25 polls (5 mins)")
 
-        # Step 3: Publish media container
         pub_resp = requests.post(
             f"{GRAPH_API}/{ig_user_id}/media_publish",
             data={"creation_id": creation_id, "access_token": access_token},
@@ -247,10 +278,117 @@ def publish_instagram(item: dict[str, Any], dry_run: bool) -> None:
             "published_at": utc_now_iso(),
             "error": None,
         }
+
+        if first_comment:
+            try:
+                c_resp = requests.post(
+                    f"{GRAPH_API}/{media_id}/comments",
+                    data={"message": first_comment[:2000], "access_token": access_token},
+                    timeout=30,
+                )
+                if c_resp.ok:
+                    print(f"[Instagram] Posted viral first comment on {media_id}")
+                else:
+                    print(f"[Instagram WARN] First comment failed ({c_resp.status_code}): {c_resp.text[:200]}")
+            except Exception as c_exc:
+                print(f"[Instagram WARN] First comment error: {c_exc}")
     except Exception as exc:
         err_msg = f"{type(exc).__name__}: {exc}"
         print(f"[Instagram ERROR] {err_msg}", file=sys.stderr)
-        item["instagram"]["error"] = err_msg[:500]
+        slot["error"] = err_msg[:500]
+
+
+def publish_facebook(item: dict[str, Any], dry_run: bool) -> None:
+    """Publish Facebook Reel via Meta Graph API v21.0 (start -> hosted file_url upload -> finish) + viral first comment."""
+    slot = ensure_platform_slot(item, "facebook")
+    fb_token = os.getenv("FB_PAGE_ACCESS_TOKEN", "").strip()
+    fb_page_id = os.getenv("FB_PAGE_ID", "").strip()
+
+    if not (fb_token and fb_page_id):
+        print("[Facebook] Secrets FB_PAGE_ID/FB_PAGE_ACCESS_TOKEN missing; skipping Facebook Reels.")
+        return
+
+    video_url = item.get("asset_download_url", "").strip()
+    description = (item.get("facebook_description") or item.get("instagram_caption") or "").strip()
+    first_comment = (item.get("facebook_comment") or item.get("instagram_comment") or "").strip()
+
+    try:
+        preflight_video_url(video_url, "Facebook")
+    except Exception as exc:
+        err_msg = f"Pre-flight error: {exc}"
+        print(f"[Facebook ERROR] {err_msg}", file=sys.stderr)
+        if not dry_run:
+            slot["error"] = err_msg[:500]
+        return
+
+    if dry_run:
+        print(f"[Facebook DRY RUN] Pre-flight OK. Would publish Facebook Reel + first comment: {first_comment[:60]}")
+        return
+
+    try:
+        # Step 1: Initialize Reels upload session
+        init_resp = requests.post(
+            f"{GRAPH_API}/{fb_page_id}/video_reels",
+            data={"upload_phase": "start", "access_token": fb_token},
+            timeout=45,
+        )
+        init_json = init_resp.json()
+        if not init_resp.ok or "video_id" not in init_json:
+            raise RuntimeError(f"FB Reel init failed ({init_resp.status_code}): {init_json}")
+        video_id = init_json["video_id"]
+        print(f"[Facebook] Reel session started: video_id={video_id}")
+
+        # Step 2: Upload via hosted file_url
+        up_resp = requests.post(
+            f"{RUPLOAD_API}/{video_id}",
+            headers={"Authorization": f"OAuth {fb_token}", "file_url": video_url},
+            timeout=90,
+        )
+        up_json = up_resp.json()
+        if not up_resp.ok or not up_json.get("success"):
+            raise RuntimeError(f"FB Reel hosted upload failed ({up_resp.status_code}): {up_json}")
+
+        # Step 3: Publish Reel
+        fin_resp = requests.post(
+            f"{GRAPH_API}/{fb_page_id}/video_reels",
+            data={
+                "upload_phase": "finish",
+                "video_id": video_id,
+                "video_state": "PUBLISHED",
+                "description": description[:2200],
+                "access_token": fb_token,
+            },
+            timeout=60,
+        )
+        fin_json = fin_resp.json()
+        if not fin_resp.ok or not fin_json.get("success"):
+            raise RuntimeError(f"FB Reel publish failed ({fin_resp.status_code}): {fin_json}")
+
+        print(f"[Facebook] Published Reel video_id={video_id}")
+        item["facebook"] = {
+            "status": "published",
+            "video_id": video_id,
+            "published_at": utc_now_iso(),
+            "error": None,
+        }
+
+        if first_comment:
+            try:
+                c_resp = requests.post(
+                    f"{GRAPH_API}/{video_id}/comments",
+                    data={"message": first_comment[:2000], "access_token": fb_token},
+                    timeout=30,
+                )
+                if c_resp.ok:
+                    print(f"[Facebook] Posted viral first comment on {video_id}")
+                else:
+                    print(f"[Facebook WARN] First comment failed ({c_resp.status_code}): {c_resp.text[:200]}")
+            except Exception as c_exc:
+                print(f"[Facebook WARN] First comment error: {c_exc}")
+    except Exception as exc:
+        err_msg = f"{type(exc).__name__}: {exc}"
+        print(f"[Facebook ERROR] {err_msg}", file=sys.stderr)
+        slot["error"] = err_msg[:500]
 
 
 def cleanup_expired_releases(items: list[dict[str, Any]], dry_run: bool) -> list[str]:
@@ -267,7 +405,9 @@ def cleanup_expired_releases(items: list[dict[str, Any]], dry_run: bool) -> list
 
     for tag, group in by_tag.items():
         all_done = all(
-            g.get("youtube", {}).get("status") in done_states and g.get("instagram", {}).get("status") in done_states
+            g.get("youtube", {}).get("status") in done_states
+            and g.get("instagram", {}).get("status") in done_states
+            and (g.get("facebook", {}).get("status", "skipped") in done_states)
             for g in group
         )
         if not all_done:
@@ -278,6 +418,7 @@ def cleanup_expired_releases(items: list[dict[str, Any]], dry_run: bool) -> list
             for dt in (
                 parse_iso_utc(g.get("youtube", {}).get("published_at")),
                 parse_iso_utc(g.get("instagram", {}).get("published_at")),
+                parse_iso_utc(g.get("facebook", {}).get("published_at")),
             )
             if dt is not None
         ]
@@ -324,7 +465,11 @@ def write_step_summary(
     remaining = sum(
         1
         for it in items
-        if (it.get("youtube", {}).get("status") == "queued" or it.get("instagram", {}).get("status") == "queued")
+        if (
+            it.get("youtube", {}).get("status") == "queued"
+            or it.get("instagram", {}).get("status") == "queued"
+            or it.get("facebook", {}).get("status") == "queued"
+        )
     )
     lines = [
         f"## Daily Publish Report — `{today_ist.isoformat()}` (IST){' [DRY RUN]' if dry_run else ''}",
@@ -332,7 +477,7 @@ def write_step_summary(
     ]
     if remaining <= 2:
         lines += [
-            f"> **WARNING: Only {remaining} queued day(s) left in `state/queue.json`! Double-click `Generate_7_Shorts.command` on your Mac soon to refill the 7-day buffer.**",
+            f"> **WARNING: Only {remaining} queued day(s) left in `state/queue.json`! Open `Open_Studio.command` or `Generate_7_Shorts.command` on your Mac to refill.**",
             "",
         ]
     if not item:
@@ -340,13 +485,16 @@ def write_step_summary(
     else:
         yt = item.get("youtube", {})
         ig = item.get("instagram", {})
+        fb = item.get("facebook", {})
         yt_link = f"https://youtube.com/shorts/{yt['video_id']}" if yt.get("video_id") else (yt.get("error") or yt.get("status"))
         ig_info = f"`{ig['media_id']}`" if ig.get("media_id") else (ig.get("error") or ig.get("status"))
+        fb_info = f"`{fb['video_id']}`" if fb.get("video_id") else (fb.get("error") or fb.get("status", "skipped"))
         lines += [
             f"- **Episode:** `{item['episode_id']}` (scheduled `{item['publish_date']}`)",
             f"- **Title:** {item.get('youtube_title', '')}",
             f"- **YouTube Shorts:** {yt.get('status')} — {yt_link}",
             f"- **Instagram Reels:** {ig.get('status')} — {ig_info}",
+            f"- **Facebook Reels:** {fb.get('status', 'skipped')} — {fb_info}",
             f"- **Remaining Queued Days:** **{remaining}**",
         ]
     if deleted_tags:
@@ -361,10 +509,10 @@ def write_step_summary(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Daily YouTube Shorts + Instagram Reels publisher.")
+    parser = argparse.ArgumentParser(description="Daily YouTube Shorts + Instagram Reels + Facebook Reels publisher.")
     parser.add_argument("--dry-run", action="store_true", help="Do not publish or push state changes")
     parser.add_argument("--force-episode-id", default="", help="Force publish a specific episode_id")
-    parser.add_argument("--platforms", choices=["both", "youtube", "instagram"], default="both")
+    parser.add_argument("--platforms", choices=["all", "both", "youtube", "instagram", "facebook"], default="all")
     args = parser.parse_args()
 
     today_ist = datetime.now(IST).date()
@@ -388,10 +536,12 @@ def main() -> None:
 
     print(f"Selected episode: {target['episode_id']} (publish_date={target['publish_date']}, platforms={args.platforms})")
 
-    if args.platforms in ("both", "youtube") and target.get("youtube", {}).get("status") == "queued":
+    if args.platforms in ("all", "both", "youtube") and target.get("youtube", {}).get("status") == "queued":
         publish_youtube(target, args.dry_run)
-    if args.platforms in ("both", "instagram") and target.get("instagram", {}).get("status") == "queued":
+    if args.platforms in ("all", "both", "instagram") and target.get("instagram", {}).get("status") == "queued":
         publish_instagram(target, args.dry_run)
+    if args.platforms in ("all", "facebook") and target.get("facebook", {}).get("status") == "queued":
+        publish_facebook(target, args.dry_run)
 
     deleted = cleanup_expired_releases(items, args.dry_run)
 

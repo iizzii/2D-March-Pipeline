@@ -17,11 +17,12 @@ on:
       platforms:
         description: 'Target platforms to publish to'
         type: choice
-        default: both
+        default: all
         options:
-          - both
+          - all
           - youtube
           - instagram
+          - facebook
 
 permissions:
   contents: write
@@ -59,9 +60,11 @@ jobs:
           YT_PRIVACY_STATUS: ${{ secrets.YT_PRIVACY_STATUS }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           INPUT_FORCE_EPISODE_ID: ${{ github.event.inputs.force_episode_id || '' }}
-          INPUT_PLATFORMS: ${{ github.event.inputs.platforms || 'both' }}
+          INPUT_PLATFORMS: ${{ github.event.inputs.platforms || 'all' }}
         run: |
           python scripts/publish_today.py \
             --platforms "${INPUT_PLATFORMS}" \
