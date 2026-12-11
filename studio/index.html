@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>fiblets Studio</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131823;
+      --panel2: #1a2130;
+      --border: #263147;
+      --text: #eef2f9;
+      --muted: #8b9bb4;
+      --accent: #6c8cff;
+      --accent2: #48d597;
+      --warn: #ffb454;
+      --danger: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top right, #161f33 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 22px 60px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .pills { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 999px;
+      padding: 7px 14px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 7px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent2); }
+    .dot.warn { background: var(--warn); }
+
+    .card {
+      background: rgba(19, 24, 35, 0.9); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; margin-bottom: 20px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+
+    .launch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .btn-batch {
+      background: linear-gradient(145deg, #1d2638, #141a27);
+      border: 1px solid var(--border); border-radius: 14px; padding: 18px; text-align: left;
+      color: var(--text); cursor: pointer; transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+    }
+    .btn-batch:hover:not(:disabled) {
+      transform: translateY(-2px); border-color: var(--accent);
+      box-shadow: 0 8px 24px rgba(108, 140, 255, 0.18);
+    }
+    .btn-batch:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-batch .num { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1; }
+    .btn-batch.featured .num { color: var(--accent2); }
+    .btn-batch .title { font-size: 15px; font-weight: 700; margin-top: 8px; }
+    .btn-batch .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .opts { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .opts label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 14px; margin-bottom: 10px; font-size: 13px; font-weight: 600;
+    }
+    .logs {
+      background: #070a0f; border: 1px solid #1e2636; border-radius: 10px;
+      padding: 12px; height: 180px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; line-height: 1.5; color: #b9c7dc; white-space: pre-wrap;
+    }
+
+    .studio-split { display: grid; grid-template-columns: 360px 1fr; gap: 22px; align-items: start; }
+    @media (max-width: 920px) { .studio-split { grid-template-columns: 1fr; } }
+
+    .video-list { display: flex; flex-direction: column; gap: 8px; max-height: 540px; overflow-y: auto; }
+    .vid-item {
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; cursor: pointer; transition: border-color 0.12s;
+    }
+    .vid-item.active { border-color: var(--accent); background: #1e2940; }
+    .vid-item .ep { font-size: 12px; font-weight: 700; color: var(--accent); }
+    .vid-item .ttl { font-size: 13px; font-weight: 600; margin-top: 3px; }
+    .vid-item .meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .player-row { display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 720px) { .player-row { grid-template-columns: 1fr; } }
+    video {
+      width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 14px;
+      border: 1px solid var(--border); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    textarea, select, input[type="text"] {
+      width: 100%; background: #0b0f17; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 11px; font-size: 13px; font-family: inherit;
+    }
+    textarea { min-height: 82px; resize: vertical; }
+
+    .btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 9px;
+      padding: 10px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn.green { background: #269f6c; }
+    .btn.secondary { background: #253045; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+    .shots-table { margin-top: 16px; max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .sug-panel { margin-top: 16px; background: #0e1420; border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .sug-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .sug-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .sug-card { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+    .sug-cat { display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 7px; border-radius: 999px; background: rgba(108,140,255,0.18); color: var(--accent); margin-bottom: 4px; }
+    .sug-title { font-size: 13px; font-weight: 700; }
+    .sug-reason { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .sug-actions { display: flex; gap: 6px; margin-top: 4px; }
+    .sug-actions button { padding: 5px 9px; font-size: 11px; border-radius: 7px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { background: var(--panel2); position: sticky; top: 0; color: var(--muted); font-weight: 700; z-index: 1; }
+    td select, td input { padding: 5px 7px; font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>fiblets Studio</h1>
+      <p>Ricks-Clips Viral Storytelling Engine • M4 Metal GPU • 1080×1920 Shorts & Reels</p>
+    </div>
+    <div class="pills">
+      <div class="pill"><span id="gemDot" class="dot warn"></span><span id="gemText">Checking .env...</span></div>
+      <div class="pill"><span class="dot"></span><span id="queueText">0 Queued</span></div>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>1. Create Videos in 1 Click</h2>
+    <div class="launch-grid">
+      <button class="btn-batch" onclick="startBatch(1)" id="btn1">
+        <div class="num">1 Video</div>
+        <div class="title">Quick Single Short</div>
+        <div class="sub">~3 min on M4 GPU • Great for testing an idea</div>
+      </button>
+      <button class="btn-batch" onclick="startBatch(3)" id="btn3">
+        <div class="num">3 Videos</div>
+        <div class="title">Mini 3-Day Pack</div>
+        <div class="sub">~9 min on M4 GPU • 3 distinct worlds & stories</div>
+      </button>
+      <button class="btn-batch featured" onclick="startBatch(7)" id="btn7">
+        <div class="num">7 Videos</div>
+        <div class="title">Full Weekly Batch</div>
+        <div class="sub">~21 min on M4 GPU • Fills next 7 days at 7 PM IST</div>
+      </button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="optMock" /> Offline Demo Mode (use built-in test scripts without Gemini API)</label>
+      <label><input type="checkbox" id="optAutoPub" /> Auto-upload passed videos to GitHub Release & Queue when finished</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Live Render Progress</h2>
+    <div class="status-bar">
+      <span id="progText">Idle — ready to create</span>
+      <span id="jobBadge" style="color: var(--muted)">IDLE</span>
+    </div>
+    <div class="logs" id="logBox">Waiting for job...</div>
+  </section>
+
+  <section class="card">
+    <h2>3. Preview, Tweak Camera / Story & Remake</h2>
+    <div class="studio-split">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <strong style="font-size:13px; color:var(--muted);">RENDERED BATCHES</strong>
+          <button class="btn green" id="pubBtn" onclick="publishSelectedBatch()" style="padding:6px 11px; font-size:12px;">Upload Batch to GitHub</button>
+        </div>
+        <div class="video-list" id="videoList">
+          <div style="color:var(--muted); font-size:13px;">No rendered batches found yet.</div>
+        </div>
+      </div>
+
+      <div id="inspector" style="display:none;">
+        <div class="player-row">
+          <video id="vidPlayer" controls playsinline></video>
+          <div>
+            <h3 id="epTitle" style="margin:0 0 6px; font-size:18px;"></h3>
+            <div id="epMeta" style="font-size:12px; color:var(--muted); margin-bottom:14px;"></div>
+
+            <label style="font-size:12px; font-weight:700; color:var(--accent); display:block; margin-bottom:6px;">
+              AI DIRECTOR FEEDBACK (Suggest Improvements & Remake)
+            </label>
+            <textarea id="aiSuggestion" placeholder="Examples:&#10;• Make shot 3 a crane_cutaway and shot 8 a whip_pan&#10;• Change lighting on shot 10 to night_moon&#10;• Make the ending line punchier and add anger_purple on the boss"></textarea>
+            <div class="btn-row">
+              <button class="btn" id="aiRemakeBtn" onclick="remakeWithAI()">Apply Suggestion & Remake Video</button>
+              <button class="btn secondary" id="patchRemakeBtn" onclick="remakeWithPatch()">Remake with Direct Shot Edits</button>
+            </div>
+            <p style="font-size:11px; color:var(--muted); margin:8px 0 0;">
+              Tip: If you only change camera <code>shot_type</code>, <code>target_id</code>, or <code>lighting</code> in the table below, Remake reuses existing audio and only re-renders video (~2.5 min).
+            </p>
+          </div>
+        </div>
+
+        <div class="sug-panel">
+          <div class="sug-head">
+            <strong style="font-size:12px; color:var(--accent2); letter-spacing:0.03em;">AI DIRECTOR SUGGESTIONS (AUTO-GENERATED AFTER SCENE RENDER)</strong>
+            <button class="btn secondary" id="refreshSugBtn" onclick="refreshSuggestions()" style="padding:5px 10px; font-size:11px;">Ask Gemini for Fresh Suggestions</button>
+          </div>
+          <div class="sug-grid" id="sugGrid"></div>
+        </div>
+
+        <div class="shots-table">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:48px;">Shot</th>
+                <th style="width:155px;">Camera</th>
+                <th style="width:120px;">Target</th>
+                <th style="width:115px;">Lighting</th>
+                <th>Narration / Line</th>
+              </tr>
+            </thead>
+            <tbody id="shotsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const SHOT_TYPES = ["closeup_head","medium_action","two_shot_connected","lateral_track","crane_cutaway","whip_pan","impact_shake","prop_rig","bullet_cam"];
+const LIGHTS = ["", "day", "golden", "indoor_warm", "office_cool", "night_moon"];
+
+let state = { batches: [], job: { running: false, logs: [] } };
+let selected = null; // { batch, episode_id, episode, url }
+
+async function fetchState() {
+  const res = await fetch("/api/state");
+  state = await res.json();
+  renderHeader();
+  renderJob();
+  renderBatches();
+}
+
+function renderHeader() {
+  const dot = document.getElementById("gemDot");
+  const txt = document.getElementById("gemText");
+  if (state.has_gemini) {
+    dot.classList.remove("warn");
+    txt.textContent = "GEMINI_API_KEY Ready";
+  } else {
+    dot.classList.add("warn");
+    txt.textContent = "No GEMINI_API_KEY in .env (use Offline Demo)";
+    document.getElementById("optMock").checked = true;
+  }
+  document.getElementById("queueText").textContent = `${state.queue_count || 0} Queued`;
+}
+
+function renderJob() {
+  const running = !!state.job?.running;
+  document.getElementById("progText").textContent = state.job?.progress || "Idle — ready to create";
+  const badge = document.getElementById("jobBadge");
+  badge.textContent = running ? "RUNNING" : (state.job?.last_error ? "ERROR" : "IDLE");
+  badge.style.color = running ? "var(--accent2)" : (state.job?.last_error ? "var(--danger)" : "var(--muted)");
+
+  for (const id of ["btn1","btn3","btn7","aiRemakeBtn","patchRemakeBtn","pubBtn"]) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = running;
+  }
+  const box = document.getElementById("logBox");
+  const logs = state.job?.logs || [];
+  if (logs.length) {
+    box.textContent = logs.join("\n");
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+function renderBatches() {
+  const list = document.getElementById("videoList");
+  if (!state.batches || state.batches.length === 0) {
+    list.innerHTML = '<div style="color:var(--muted); font-size:13px;">No rendered batches found in out/ yet.</div>';
+    return;
+  }
+  const html = [];
+  for (const b of state.batches) {
+    html.push(`<div style="font-size:11px; color:var(--muted); font-weight:700; margin:8px 0 4px;">${b.batch}</div>`);
+    for (const v of b.videos) {
+      const isAct = selected && selected.batch === b.batch && selected.episode_id === v.episode_id;
+      const title = v.episode?.title || v.episode_id;
+      const world = v.episode?.world || "unknown";
+      html.push(`
+        <div class="vid-item ${isAct ? "active" : ""}" onclick="selectVideo('${b.batch}','${v.episode_id}')">
+          <div class="ep">${v.episode_id} • ${v.size_mb} MB</div>
+          <div class="ttl">${escapeHtml(title)}</div>
+          <div class="meta">${world} ${v.has_json ? "• Editable" : "• MP4 only"}</div>
+        </div>
+      `);
+    }
+  }
+  list.innerHTML = html.join("");
+  if (!selected && state.batches[0]?.videos[0]) {
+    selectVideo(state.batches[0].batch, state.batches[0].videos[0].episode_id);
+  } else if (selected) {
+    // Refresh player URL after remake
+    const b = state.batches.find(x => x.batch === selected.batch);
+    const v = b?.videos.find(x => x.episode_id === selected.episode_id);
+    if (v && v.url !== selected.url) selectVideo(selected.batch, selected.episode_id);
+  }
+}
+
+function selectVideo(batchName, epId) {
+  const b = state.batches.find(x => x.batch === batchName);
+  const v = b?.videos.find(x => x.episode_id === epId);
+  if (!v) return;
+  selected = { batch: batchName, episode_id: epId, episode: v.episode, url: v.url, suggestions: v.suggestions || [] };
+  renderBatches();
+  renderSuggestions(v.suggestions || []);
+
+  document.getElementById("inspector").style.display = "block";
+  const player = document.getElementById("vidPlayer");
+  player.src = v.url;
+  document.getElementById("epTitle").textContent = v.episode?.title || epId;
+  document.getElementById("epMeta").textContent = v.episode
+    ? `World: ${v.episode.world} • ${v.episode.shots.length} shots • ${(v.episode.duration_frames / v.episode.fps).toFixed(1)}s • Batch: ${batchName}`
+    : `Batch: ${batchName} (no JSON metadata alongside MP4)`;
+
+  const tbody = document.getElementById("shotsBody");
+  tbody.innerHTML = "";
+  if (!v.episode) {
+    document.getElementById("aiRemakeBtn").disabled = true;
+    document.getElementById("patchRemakeBtn").disabled = true;
+    return;
+  }
+
+  const targets = ["world_cutaway", "prop_rig", ...(v.episode.cast || []).map(c => c.id)];
+  for (const s of v.episode.shots) {
+    const tr = document.createElement("tr");
+    tr.dataset.shotId = s.id;
+    const tOpts = [...new Set([...targets, s.target_id])].map(t => `<option value="${t}" ${t===s.target_id?"selected":""}>${t}</option>`).join("");
+    const cOpts = SHOT_TYPES.map(c => `<option value="${c}" ${c===s.shot_type?"selected":""}>${c}</option>`).join("");
+    const lOpts = LIGHTS.map(l => `<option value="${l}" ${l===(s.lighting_override||"")?"selected":""}>${l || "(default)"}</option>`).join("");
+    tr.innerHTML = `
+      <td><strong>${s.id}</strong><br><span style="color:var(--muted);font-size:10px;">Act ${s.act}</span></td>
+      <td><select class="f-cam">${cOpts}</select></td>
+      <td><select class="f-tgt">${tOpts}</select></td>
+      <td><select class="f-lgt">${lOpts}</select></td>
+      <td><input type="text" class="f-txt" value="${escapeHtml(s.text)}" /></td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+function renderSuggestions(suggestions) {
+  const grid = document.getElementById("sugGrid");
+  if (!suggestions || !suggestions.length) {
+    grid.innerHTML = '<div style="font-size:12px; color:var(--muted);">Click "Ask Gemini for Fresh Suggestions" to analyze this episode.</div>';
+    return;
+  }
+  grid.innerHTML = suggestions.map((s, idx) => `
+    <div class="sug-card">
+      <div>
+        <span class="sug-cat">${escapeHtml(s.category || "Director")}</span>
+        <div class="sug-title">${escapeHtml(s.title)}</div>
+        <div class="sug-reason">${escapeHtml(s.reason)}</div>
+      </div>
+      <div class="sug-actions">
+        <button class="btn secondary" onclick="addSuggestion(${idx})">+ Add to Box</button>
+        <button class="btn green" onclick="applySuggestionNow(${idx})">Apply & Remake</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function addSuggestion(idx) {
+  const s = selected?.suggestions?.[idx];
+  if (!s) return;
+  const ta = document.getElementById("aiSuggestion");
+  ta.value = ta.value.trim() ? `${ta.value.trim()}\n• ${s.prompt}` : s.prompt;
+  ta.focus();
+}
+
+async function applySuggestionNow(idx) {
+  const s = selected?.suggestions?.[idx];
+  if (!s || !selected) return;
+  document.getElementById("aiSuggestion").value = s.prompt;
+  await remakeWithAI();
+}
+
+async function refreshSuggestions() {
+  if (!selected) return;
+  const btn = document.getElementById("refreshSugBtn");
+  btn.disabled = true;
+  btn.textContent = "Analyzing with Gemini...";
+  try {
+    const res = await fetch("/api/suggest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ batch: selected.batch, episode_id: selected.episode_id }),
+    });
+    const data = await res.json();
+    if (!res.ok) alert(data.error || "Failed to generate suggestions");
+    else {
+      selected.suggestions = data.suggestions || [];
+      renderSuggestions(selected.suggestions);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Ask Gemini for Fresh Suggestions";
+  }
+}
+
+async function startBatch(count) {
+  const mock = document.getElementById("optMock").checked;
+  const auto_publish = document.getElementById("optAutoPub").checked;
+  const res = await fetch("/api/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ count, mock, auto_publish }),
+  });
+  const data = await res.json();
+  if (!res.ok) alert(data.error || "Failed to start batch");
+  fetchState();
+}
+
+async function remakeWithAI() {
+  if (!selected) return;
+  const suggestion = document.getElementById("aiSuggestion").value.trim();
+  if (!suggestion) { alert("Write a suggestion first (or edit the shot dropdowns and click 'Remake with Direct Shot Edits')."); return; }
+  const res = await fetch("/api/remake", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ batch: selected.batch, episode_id: selected.episode_id, suggestion }),
+  });
+  const data = await res.json();
+  if (!res.ok) alert(data.error || "Failed to start AI remake");
+  fetchState();
+}
+
+async function remakeWithPatch() {
+  if (!selected) return;
+  const rows = [...document.querySelectorAll("#shotsBody tr")];
+  const shots_patch = rows.map(r => ({
+    id: r.dataset.shotId,
+    shot_type: r.querySelector(".f-cam").value,
+    target_id: r.querySelector(".f-tgt").value,
+    lighting_override: r.querySelector(".f-lgt").value,
+    text: r.querySelector(".f-txt").value,
+  }));
+  const res = await fetch("/api/remake", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ batch: selected.batch, episode_id: selected.episode_id, shots_patch }),
+  });
+  const data = await res.json();
+  if (!res.ok) alert(data.error || "Failed to start remake");
+  fetchState();
+}
+
+async function publishSelectedBatch() {
+  if (!selected) { alert("Select a batch video first."); return; }
+  if (!confirm(`Upload all MP4s in out/${selected.batch} to a GitHub Release and schedule them in state/queue.json?`)) return;
+  const res = await fetch("/api/publish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ batch: selected.batch }),
+  });
+  const data = await res.json();
+  if (!res.ok) alert(data.error || "Publish failed");
+  fetchState();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+fetchState();
+setInterval(() => {
+  if (state.job?.running) fetchState();
+}, 2000);
+</script>
+</body>
+</html>

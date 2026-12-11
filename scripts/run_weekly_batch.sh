@@ -16,6 +16,22 @@ export TMP="$REMOTION_TMP"
 mkdir -p "$REMOTION_TMP" "$ROOT/out" "$ROOT/logs"
 
 BATCH_COUNT="${BATCH_COUNT:-7}"
+NO_QUEUE=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --count)
+      BATCH_COUNT="$2"
+      shift 2
+      ;;
+    --no-queue)
+      NO_QUEUE=true
+      shift
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
 DATE_STAMP="$(TZ="Asia/Kolkata" date +"%Y%m%d")"
 TAG_STAMP="$(TZ="Asia/Kolkata" date +"%Y-%m-%d-%H%M")"
 RELEASE_TAG="batch-${TAG_STAMP}"
@@ -36,22 +52,26 @@ trap cleanup EXIT
 exec > >(tee -a "$LOG_FILE") 2>&1
 
 echo "================================================================"
-echo " 2D-March-Pipeline — Weekly Comedy Shorts Batch ($RELEASE_TAG)"
+echo " fiblets — Weekly Comedy Shorts Batch ($RELEASE_TAG)"
 echo "================================================================"
 
 # ---- 1. Preflight checks ----
 echo "[1/7] Running preflight checks..."
-if [ ! -f "$ROOT/.env" ]; then
-  echo "ERROR: .env not found. Copy .env.example to .env and add GEMINI_API_KEY."
-  exit 1
+ENV_FILE=""
+if [ -f "$ROOT/.env" ]; then
+  ENV_FILE="$ROOT/.env"
+elif [ -f "$HOME/.fiblets/.env" ]; then
+  ENV_FILE="$HOME/.fiblets/.env"
 fi
-set -a
-# shellcheck disable=SC1091
-source "$ROOT/.env"
-set +a
+if [ -n "$ENV_FILE" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
 
 if [ -z "${GEMINI_API_KEY:-}" ] || [ "${GEMINI_API_KEY}" = "your_gemini_api_key_here" ]; then
-  echo "ERROR: GEMINI_API_KEY is not configured in .env."
+  echo "ERROR: GEMINI_API_KEY is not configured in .env, ~/.fiblets/.env, or environment."
   exit 1
 fi
 
@@ -169,6 +189,14 @@ if [ "${#PASSED_IDS[@]}" -eq 0 ]; then
   exit 1
 fi
 
+if [ "$NO_QUEUE" = "true" ]; then
+  echo "[4/7] --no-queue set: skipping GitHub Release upload and state/queue.json push."
+  echo "Rendered MP4s ready in: ${BATCH_OUT}"
+  rm -rf "$BATCH_TMP"
+  purge_bundles
+  exit 0
+fi
+
 # ---- 4. Upload passed MP4s to GitHub Release ----
 echo "[4/7] Uploading ${#PASSED_IDS[@]} MP4s to GitHub Release '${RELEASE_TAG}'..."
 UPLOAD_FILES=()
@@ -209,4 +237,4 @@ if [ "${#FAILED_IDS[@]}" -gt 0 ]; then
   SUMMARY_MSG="${SUMMARY_MSG} | Skipped: ${FAILED_IDS[*]}"
 fi
 echo "DONE: ${SUMMARY_MSG}"
-osascript -e "display notification \"${SUMMARY_MSG}\" with title \"2D-March-Pipeline\"" 2>/dev/null || true
+osascript -e "display notification \"${SUMMARY_MSG}\" with title \"fiblets\"" 2>/dev/null || true

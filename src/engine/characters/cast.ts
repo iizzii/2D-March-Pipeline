@@ -1,8 +1,7 @@
-// Character cast billboard pool & per-frame actor staging, ported from templates/bridge/cast.ts.
-// All character billboards, effects, and contact shadows live on the NOINK layer so world InkPass never outlines them.
+// Character cast billboard pool & per-frame actor staging (Ricks Clips Viral Storytelling Mode).
+// All character billboards, effects, and contact shadows live on NOINK so world InkPass never outlines them.
 import * as THREE from "three";
 import {
-  CAST_STYLES,
   CharacterPoseOpts,
   MouthState,
   Pen,
@@ -10,11 +9,18 @@ import {
   fxBurst,
   fxContact,
   fxShadow,
-  fxSteam,
 } from "./toon";
 import { NOINK } from "../post/ink";
 import { CARD_K, blobMaterial, cardShade } from "./cardshade";
-import type { CharacterId, Emote, Expression, LightingPreset, SfxCue, SlotId } from "../../schema/episode.schema";
+import type {
+  ActionPose,
+  CastRole,
+  Expression,
+  GagFxType,
+  LightingPreset,
+  MouthMood,
+  SfxCue,
+} from "../../schema/episode.schema";
 
 export type V3 = [number, number, number];
 
@@ -81,7 +87,7 @@ const blank = (() => {
   return new THREE.CanvasTexture(c);
 })();
 
-export const SU = 0.00216; // 1000 design units = 2.16 m; adult height ~1.72 m, eye height ~1.44 m
+export const SU = 0.00216;
 const BODY = (() => {
   const g = new THREE.PlaneGeometry(600 * SU, 1000 * SU);
   g.translate(0, (975 - 500) * SU, 0);
@@ -206,22 +212,22 @@ const q = (v: number, n = 60) => Math.round(v * n) / n;
 
 /** 4-frame blink (half / shut / shut / half) every 0.5-2.3 s, plus across expression swaps */
 const LID = [0.5, 1, 1, 0.5];
-export const lidAt = (frame: number, slotSeed: number, swapFrames: number[] = []): number => {
+export const lidAt = (frame: number, seed: number, swapFrames: number[] = []): number => {
   for (const sf of swapFrames) {
     const k = frame - (sf - 2) + 1;
     if (k >= 0 && k < 4) return LID[k];
   }
-  let s = Math.round(-60 * hh(slotSeed, 9));
-  for (let n = 0; s <= frame && n < 200; n++) {
+  let s = Math.round(-60 * hh(seed, 9));
+  for (let n = 0; s <= frame && n < 240; n++) {
     const k = frame - s;
     if (k >= 0 && k < 4) return LID[k];
-    s += Math.round(15 + 54 * hh(slotSeed * 31 + n, 13)); // 0.5 - 2.3 s at 30 fps
+    s += Math.round(15 + 54 * hh(seed * 31 + n, 13));
   }
   return 0;
 };
 
 const tier = (d: number): [number, number, number] =>
-  d < 3.6 ? [1200, 2000, 2.0] : d < 7.0 ? [900, 1500, 1.5] : [600, 1000, 1.0];
+  d < 4.0 ? [1200, 2000, 2.0] : d < 8.5 ? [900, 1500, 1.5] : [600, 1000, 1.0];
 
 const light2D = (camRight: THREE.Vector3, sunDir: THREE.Vector3) => {
   const sx = sunDir.dot(camRight);
@@ -242,19 +248,21 @@ const CONTACT_COL: Record<LightingPreset, [number, number, number]> = {
   golden: [0.24, 0.2, 0.34],
   indoor_warm: [0.26, 0.22, 0.32],
   office_cool: [0.23, 0.25, 0.36],
+  night_moon: [0.14, 0.16, 0.28],
 };
 const TAIL_COL: [number, number, number] = [0.46, 0.48, 0.64];
 
 export type ActorFrameInput = {
-  slot: SlotId;
-  character: CharacterId;
+  role: CastRole;
   pos: V3;
   facing: -1 | 0 | 1;
   expr: Expression;
-  emote: Emote;
+  pose: ActionPose;
   mouth: MouthState;
+  mouthMood: MouthMood;
   speaking: boolean;
-  beatTime: number;
+  gagFx: GagFxType;
+  shotTime: number;
   swapFrames: number[];
   sfxBurstU?: number;
 };
@@ -268,8 +276,7 @@ export function buildCastStage(
   lightName: LightingPreset,
   camPos: THREE.Vector3,
   camRight: THREE.Vector3,
-  sunDir: THREE.Vector3,
-  steamSpots: V3[] = []
+  sunDir: THREE.Vector3
 ): CastStage {
   const out: CastStage = { places: [], fx: [] };
   const time = frame / fps;
@@ -282,40 +289,40 @@ export function buildCastStage(
   const tailHex = hexOf(TAIL_COL);
 
   for (const a of actors) {
-    const style = CAST_STYLES[a.character];
     const [x, y, z] = a.pos;
     const d = camPos.distanceTo(tmp.set(x, y + 1.25, z));
     const size = tier(d);
-    const blink = lidAt(frame, style.seed, a.swapFrames);
+    const blink = lidAt(frame, a.role.seed, a.swapFrames);
 
-    // Quantize dynamic animation timing so static frames share cached canvases while active motion runs on ones
-    const dynamic = a.emote !== "idle_bob" || a.speaking;
+    const dynamic = a.pose !== "idle" || a.speaking || a.gagFx !== "none";
     const tQ = dynamic ? q(time, 30) : q(time, 12);
-    const btQ = q(a.beatTime, 30);
+    const stQ = q(a.shotTime, 30);
 
     const poseOpts: CharacterPoseOpts = {
       expr: a.expr,
-      emote: a.emote,
+      pose: a.pose,
       mouth: a.mouth,
+      mouthMood: a.mouthMood,
       speaking: a.speaking,
-      beatTime: btQ,
+      gagFx: a.gagFx,
+      shotTime: stQ,
       time: tQ,
       facing: a.facing,
       blink,
       light,
     };
 
-    const key = `char|${a.character}|${a.expr}|${a.emote}|${a.mouth}|${a.speaking ? 1 : 0}|${a.facing}|${blink}|${q(light, 16)}|${tQ}|${btQ}`;
+    const key = `char|${a.role.id}|${a.expr}|${a.pose}|${a.mouth}|${a.mouthMood}|${a.gagFx}|${a.facing}|${blink}|${q(light, 16)}|${tQ}|${stQ}`;
     out.places.push({
       key,
       x,
       y,
       z,
       size,
-      draw: (p) => drawCharacter(p, style, poseOpts),
+      draw: (p) => drawCharacter(p, a.role, poseOpts),
     });
 
-    // Tight contact blob under feet + soft directional shadow tail
+    // Contact shadow under feet
     out.fx.push({
       key: `blob|contact|${contactHex}`,
       cw: 128,
@@ -329,7 +336,7 @@ export function buildCastStage(
       flat: true,
       rot,
     });
-    if (lightName === "day") {
+    if (lightName === "day" || lightName === "golden") {
       out.fx.push({
         key: `blob|shadow|${tailHex}`,
         cw: 128,
@@ -345,7 +352,6 @@ export function buildCastStage(
       });
     }
 
-    // Comic impact burst behind head on punch SFX cues
     if (a.sfxBurstU !== undefined && a.sfxBurstU >= 0 && a.sfxBurstU < 1) {
       const bu = q(a.sfxBurstU, 30);
       out.fx.push({
@@ -353,36 +359,18 @@ export function buildCastStage(
         cw: 500,
         ch: 500,
         draw: (p) => fxBurst(p, bu),
-        x: x + a.facing * 0.25,
+        x: x + (a.facing || 1) * 0.25,
         y: y + 1.52,
         z: z - 0.14,
-        w: 0.85,
-        h: 0.85,
+        w: 0.9,
+        h: 0.9,
       });
     }
-  }
-
-  // Optional ambient steam cards (cafe mugs)
-  for (let i = 0; i < steamSpots.length; i++) {
-    const [sx, sy, sz] = steamSpots[i];
-    const su = q((time * 0.65 + i * 0.37) % 1, 24);
-    out.fx.push({
-      key: `steam|${su}`,
-      cw: 128,
-      ch: 256,
-      draw: (p) => fxSteam(p, su),
-      x: sx,
-      y: sy,
-      z: sz,
-      w: 0.18,
-      h: 0.34,
-      soft: true,
-    });
   }
 
   return out;
 }
 
 export function isBurstSfx(sfx: SfxCue | null | undefined): boolean {
-  return sfx === "vine_boom" || sfx === "record_scratch" || sfx === "dramatic_sting" || sfx === "rimshot";
+  return sfx === "vine_boom" || sfx === "cannon_boom" || sfx === "explosion_big" || sfx === "gunshot_ricochet";
 }

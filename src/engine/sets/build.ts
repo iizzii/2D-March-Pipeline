@@ -21,7 +21,8 @@ import {
 } from "./paint";
 import { twoTone } from "../world/shade";
 import { NOINK } from "../post/ink";
-import type { SetName, SlotId } from "../../schema/episode.schema";
+export type SetName = "couch" | "office" | "cafe" | "street";
+export type SlotId = "a" | "b" | "c";
 
 export type V3 = [number, number, number];
 export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

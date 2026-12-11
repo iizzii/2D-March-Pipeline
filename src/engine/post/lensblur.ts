@@ -1,5 +1,6 @@
-// Thin-lens depth of field (two deterministic gather passes), ported from templates/bridge/lensblur.ts.
+// Thin-lens depth of field (two deterministic gather passes) with dynamic per-frame autofocus.
 // Film grain is intentionally OFF in ComedyStage.tsx to protect YouTube/Instagram bitrate.
+import * as THREE from "three";
 import { Effect, EffectAttribute, BlendFunction } from "postprocessing";
 import { Uniform } from "three";
 
@@ -61,6 +62,9 @@ type Stage = { taps: number; spread: number; nearTaps: number; rot: number };
 const PRE: Stage = { taps: 16, spread: 0.287, nearTaps: 0, rot: 0.61 };
 const MAIN: Stage = { taps: 64, spread: 0.958, nearTaps: 32, rot: 0 };
 
+const _fwd = new THREE.Vector3();
+const _delta = new THREE.Vector3();
+
 export class LensBlurEffect extends Effect {
   constructor({ maxCoC = 22, nearScale = 1.2, stage = MAIN }: { maxCoC?: number; nearScale?: number; stage?: Stage } = {}) {
     super("LensBlurEffect", frag, {
@@ -89,25 +93,28 @@ export class LensBlurEffect extends Effect {
   set cInf(v: number) {
     this.uniforms.get("cInf")!.value = v;
   }
-  get cInf() {
-    return this.uniforms.get("cInf")!.value as number;
-  }
 }
 
 export class LensBlur {
-  readonly pre: LensBlurEffect;
-  readonly main: LensBlurEffect;
+  pre: LensBlurEffect;
+  main: LensBlurEffect;
   constructor({ maxCoC = 22, nearScale = 1.2 } = {}) {
     this.pre = new LensBlurEffect({ maxCoC, nearScale, stage: PRE });
     this.main = new LensBlurEffect({ maxCoC, nearScale, stage: MAIN });
   }
   set focus(v: number) {
-    this.pre.focus = v;
-    this.main.focus = v;
+    this.pre.focus = this.main.focus = v;
   }
   set cInf(v: number) {
-    this.pre.cInf = v;
-    this.main.cInf = v;
+    this.pre.cInf = this.main.cInf = v;
+  }
+  /** Dynamically snaps uFocusDist to any world-space subject or foreground prop rig */
+  autofocusOnWorldPos(cam: THREE.PerspectiveCamera, targetWorldPos: THREE.Vector3, cInf: number) {
+    cam.getWorldDirection(_fwd);
+    _delta.copy(targetWorldPos).sub(cam.position);
+    const viewDist = Math.max(0.25, _delta.dot(_fwd));
+    this.focus = viewDist;
+    this.cInf = cInf;
   }
   dispose() {
     this.pre.dispose();

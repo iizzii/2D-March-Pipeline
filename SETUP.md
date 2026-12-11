@@ -1,4 +1,4 @@
-# Setup Guide — 2D-March-Pipeline
+# Setup Guide — fiblets
 
 Complete 1-click weekly animated comedy Shorts studio (MacBook Air M4 builder + GitHub Actions daily publisher to YouTube Shorts & Instagram Reels).
 
@@ -71,7 +71,7 @@ Optional (higher-tier voices; defaults to free `edge-tts` if left blank):
    ```bash
    .venv/bin/python scripts/check_ig_token.py
    ```
-5. **Important:** Your GitHub repository (`iizzii/2D-March-Pipeline`) must be **public** so Instagram's Graph API servers can fetch the Release MP4 directly via `asset_download_url`.
+5. **Important:** Your GitHub repository (`iizzii/fiblets`) must be **public** so Instagram's Graph API servers can fetch the Release MP4 directly via `asset_download_url`.
 
 ---
 
@@ -114,3 +114,22 @@ What it does automatically:
 3. Inspect the Job Summary and logs:
    - Confirms IST date selection, Instagram pre-flight `HEAD 200 video/mp4`, and YouTube metadata readiness without uploading or modifying `state/queue.json`.
 4. Once happy, the cron schedule (`30 13 * * *` UTC = **7:00 PM IST daily**) posts 1 Short + 1 Reel automatically every evening while your Mac is off, and deletes completed GitHub Releases 3 days after their final video is published.
+
+---
+
+## Self-Hosted Mac Runner Setup (Manual Remote Renders)
+
+Run these one-time commands on your MacBook Air M4 to register a manual self-hosted runner for `.github/workflows/render-on-mac.yml`:
+
+```bash
+mkdir -p ~/actions-runner && cd ~/actions-runner
+curl -o actions-runner-osx-arm64.tar.gz -L https://github.com/actions/runner/releases/latest/download/actions-runner-osx-arm64-2.323.0.tar.gz
+tar xzf ./actions-runner-osx-arm64.tar.gz
+# Grab a fresh registration token from https://github.com/iizzii/fiblets/settings/actions/runners/new
+./config.sh --url https://github.com/iizzii/fiblets --token YOUR_RUNNER_TOKEN --ephemeral
+```
+
+Whenever you want to render remotely from GitHub (or another computer/phone):
+1. Double-click **`Start_Fiblets_Runner.command`** on your Mac.
+2. Open **GitHub → `iizzii/fiblets` → Actions → Render Batch on Mac (Self-Hosted) → Run workflow** (`count`: `1` or `7`, `upload_release`: `true` or `false`).
+3. Because `--ephemeral` is set, the runner exits cleanly after completing the job (or press `Ctrl+C` to stop it).

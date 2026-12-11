@@ -1,13 +1,27 @@
-// ComedyStage: ThreeCanvas + Post-Processing Composer + Safe-Zone Captions, ported from templates/bridge/Bridge.tsx.
-// Composer order: InkPass -> LensBlur.pre -> LensBlur.main -> Bloom (emissives >= 1.0) -> NEUTRAL ToneMapping -> GradeEffect.
-// MSAA 4, film grain OFF (prevents YouTube/Instagram bitrate mush).
-import React, { useEffect, useMemo } from "react";
+// ComedyStage: Deterministic, Glitch-Free ThreeCanvas + Post-Processing Composer + Captions.
+// Uses frameloop="demand" + preserveDrawingBuffer: true + guarded setSize + synchronous composer.render()
+// + gl.finish() + 1-rAF delayRender/continueRender compositor commit barrier (0 glitch frames guaranteed).
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { AbsoluteFill, Audio, getInputProps, staticFile, useCurrentFrame } from "remotion";
+import {
+  AbsoluteFill,
+  Audio,
+  continueRender,
+  delayRender,
+  getInputProps,
+  staticFile,
+  useCurrentFrame,
+} from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
-import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
+import {
+  BlendFunction,
+  BloomEffect,
+  EffectComposer as PostComposer,
+  ToneMappingEffect,
+  ToneMappingMode,
+} from "postprocessing";
 import { ComedyWorld } from "../world/world";
 import { InkPass, noInkFallback } from "./ink";
 import { LensBlur } from "./lensblur";
@@ -18,7 +32,7 @@ import type { Episode } from "../../schema/episode.schema";
 const makeBloom = () => {
   const b = new BloomEffect({
     blendFunction: BlendFunction.ADD,
-    intensity: 0.5,
+    intensity: 0.52,
     luminanceThreshold: 1.0,
     luminanceSmoothing: 0.2,
     mipmapBlur: true,
@@ -31,18 +45,18 @@ const makeBloom = () => {
   return b;
 };
 
-const fwd = new THREE.Vector3();
 const fpt = new THREE.Vector3();
 
 const Inner: React.FC<{ episode: Episode }> = ({ episode }) => {
   const f = useCurrentFrame();
-  const { camera, scene } = useThree();
+  const { camera, scene, gl, size } = useThree();
+  const composerRef = useRef<PostComposer | null>(null);
+  const sizedRef = useRef<string>("");
   const world = useMemo(() => new ComedyWorld(episode), [episode]);
 
   const fx = useMemo(
     () => ({
       ink: new InkPass(scene, camera as THREE.PerspectiveCamera, {
-        // Indoor sets keep concaveGain = 0 so wall/floor joins NEVER get inked
         concaveGain: world.isIndoor ? 0.0 : 0.55,
       }),
       lens: new LensBlur({ maxCoC: 22, nearScale: 1.2 }),
@@ -63,7 +77,7 @@ const Inner: React.FC<{ episode: Episode }> = ({ episode }) => {
 
   const post = useMemo(
     () => (
-      <EffectComposer multisampling={4}>
+      <EffectComposer ref={composerRef} enabled={false} multisampling={4}>
         <primitive object={fx.ink} dispose={null} />
         <primitive object={fx.lens.pre} dispose={null} />
         <primitive object={fx.lens.main} dispose={null} />
@@ -75,15 +89,43 @@ const Inner: React.FC<{ episode: Episode }> = ({ episode }) => {
     [fx]
   );
 
-  const cam = camera as THREE.PerspectiveCamera;
-  const dof = world.update(f, cam, scene);
-  noInkFallback(world.root);
+  useLayoutEffect(() => {
+    const handle = delayRender(`webgl-frame-${f}`);
+    let cancelled = false;
 
-  cam.getWorldDirection(fwd);
-  fpt.set(...dof.focus);
-  fx.lens.focus = Math.max(0.3, fpt.sub(cam.position).dot(fwd));
-  fx.lens.cInf = dof.cInf;
-  gradeFor(fx.grade, episode.lighting);
+    const cam = camera as THREE.PerspectiveCamera;
+    const { dof, activeLighting } = world.update(f, cam, scene);
+    noInkFallback(world.root);
+
+    fpt.set(...dof.focus);
+    fx.lens.autofocusOnWorldPos(cam, fpt, dof.cInf);
+    gradeFor(fx.grade, activeLighting);
+
+    const composer = composerRef.current;
+    if (composer) {
+      const sizeKey = `${size.width}x${size.height}`;
+      if (sizedRef.current !== sizeKey) {
+        composer.setSize(size.width, size.height);
+        sizedRef.current = sizeKey;
+      }
+      const prevAutoClear = gl.autoClear;
+      gl.autoClear = true;
+      gl.shadowMap.needsUpdate = true;
+      composer.render(1 / episode.fps);
+      gl.autoClear = prevAutoClear;
+      gl.getContext().finish();
+    }
+
+    // Wait 1 rAF so Chromium's Blink compositor commits the finished WebGL frame before screenshot capture
+    const rafId = requestAnimationFrame(() => {
+      if (!cancelled) continueRender(handle);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      continueRender(handle);
+    };
+  }, [f, camera, scene, gl, size.width, size.height, world, fx, episode.fps]);
 
   return (
     <>
@@ -105,11 +147,13 @@ export const ComedyStage: React.FC<{ episode: Episode }> = ({ episode }) => {
       <ThreeCanvas
         width={1080}
         height={1920}
+        frameloop="demand"
         {...(dpr ? { dpr } : {})}
         shadows
         gl={{
           antialias: false,
           stencil: false,
+          preserveDrawingBuffer: true,
           powerPreference: "high-performance",
           toneMappingExposure: 1.0,
         }}

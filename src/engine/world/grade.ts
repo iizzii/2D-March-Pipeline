@@ -126,11 +126,21 @@ export const GRADE_OFFICE_COOL: GradeParams = {
   vig: [0.13, 0.46],
 };
 
+export const GRADE_NIGHT_MOON: GradeParams = {
+  ky: [0, 0.085, 0.23, 0.51, 0.78, 0.92, 1],
+  sat: [1.05, 1.12, 1.08],
+  tintS: [0.024, 0.004],
+  tintM: [0.014, 0.0],
+  tintH: [0.006, 0.0],
+  vig: [0.24, 0.36],
+};
+
 export const GRADES: Record<LightingPreset, GradeParams> = {
   day: GRADE_DAY2,
   golden: GRADE_GOLDEN2,
   indoor_warm: GRADE_INDOOR_WARM,
   office_cool: GRADE_OFFICE_COOL,
+  night_moon: GRADE_NIGHT_MOON,
 };
 
 export const GRADE_STRENGTH: Record<LightingPreset, number> = {
@@ -138,6 +148,7 @@ export const GRADE_STRENGTH: Record<LightingPreset, number> = {
   golden: 1,
   indoor_warm: 1,
   office_cool: 1,
+  night_moon: 1,
 };
 
 export class GradeEffect extends Effect {

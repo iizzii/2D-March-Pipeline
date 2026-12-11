@@ -15,7 +15,7 @@ if [ -d "$ROOT/.venv/bin" ]; then
   export PATH="$ROOT/.venv/bin:$PATH"
 fi
 
-echo "Starting 2D-March-Pipeline weekly batch (Mac kept awake via caffeinate)..."
+echo "Starting fiblets weekly batch (Mac kept awake via caffeinate)..."
 echo "Repo: $ROOT"
 echo ""
 

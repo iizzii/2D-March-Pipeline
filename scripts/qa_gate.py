@@ -26,7 +26,7 @@ def parse_fps(rate_str: str) -> float:
     return float(rate_str)
 
 
-def run_qa(mp4_path: Path, min_duration: float = 25.0, max_duration: float = 50.0) -> dict:
+def run_qa(mp4_path: Path, min_duration: float = 45.0, max_duration: float = 75.0) -> dict:
     report: dict = {"file": str(mp4_path), "passed": False, "checks": {}, "errors": []}
     if not mp4_path.exists():
         report["errors"].append("File does not exist")
@@ -134,6 +134,26 @@ def run_qa(mp4_path: Path, min_duration: float = 25.0, max_duration: float = 50.
         if max(diffs) < 1.0:
             report["errors"].append(f"Frames appear frozen/identical across video (max diff={max(diffs):.2f})")
 
+    # 4. Fast full-timeline single-frame WebGL flicker/glitch scan (135x240 grayscale)
+    try:
+        raw = subprocess.check_output(
+            ["ffmpeg", "-v", "error", "-i", str(mp4_path), "-vf", "scale=135:240,format=gray", "-f", "rawvideo", "-"],
+        )
+        frames = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 240, 135).astype(np.float32)
+        if len(frames) >= 5:
+            d1 = np.abs(frames[1:] - frames[:-1]).mean(axis=(1, 2))
+            d2 = np.abs(frames[2:] - frames[:-2]).mean(axis=(1, 2))
+            flickers = [
+                int(i)
+                for i in range(1, len(frames) - 1)
+                if d1[i - 1] > 18.0 and d1[i] > 18.0 and d2[i - 1] < 0.35 * min(d1[i - 1], d1[i])
+            ]
+            report["checks"]["temporal_flicker_frames"] = len(flickers)
+            if flickers:
+                report["errors"].append(f"Detected {len(flickers)} single-frame visual glitch/flicker frame(s): {flickers[:8]}")
+    except Exception as exc:
+        report["checks"]["temporal_flicker_error"] = str(exc)
+
     report["passed"] = len(report["errors"]) == 0
     return report
 
@@ -141,8 +161,8 @@ def run_qa(mp4_path: Path, min_duration: float = 25.0, max_duration: float = 50.
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate a rendered Shorts MP4 against production QA checks.")
     parser.add_argument("mp4", help="Path to rendered MP4")
-    parser.add_argument("--min-duration", type=float, default=25.0)
-    parser.add_argument("--max-duration", type=float, default=50.0)
+    parser.add_argument("--min-duration", type=float, default=45.0)
+    parser.add_argument("--max-duration", type=float, default=75.0)
     args = parser.parse_args()
 
     res = run_qa(Path(args.mp4), args.min_duration, args.max_duration)

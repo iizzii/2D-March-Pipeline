@@ -1,57 +1,42 @@
-// Complete Three.js comedy world: sky, lighting rig, 4 reusable sets, and 2D character cast.
-// Ported from templates/bridge/world.ts with camera-relative sun frozen per shot.
+// Complete Three.js Viral Storytelling World:
+//   - 6 modular procedural 3D worlds (buildStoryWorld)
+//   - 7 scene/prop/FX rigs (StoryRigsManager) with dynamic foreground prop autofocus
+//   - Real-time Scene Anchor Registry + moving actors (crawling / running) + multi-character squads (count 1..5)
+//   - Strict speaker-only lip-sync (ZERO ghost mouth movement when voice === "narrator")
 import * as THREE from "three";
 import { LIGHTS, LOOK, type LightPreset } from "./lights";
 import { CHAR, TONE, untone } from "./shade";
 import { NOINK } from "../post/ink";
 import { cloudHD } from "../sets/paint";
-import { SET_METADATA, V, buildComedySet, type Ray, type SetMetadata } from "../sets/build";
+import { V } from "../sets/build";
+import { buildStoryWorld } from "../worlds";
+import type { BuiltWorld } from "../worlds/types";
+import { StoryRigsManager } from "../rigs";
 import { Actor, Fx, Pool, buildCastStage, isBurstSfx, type ActorFrameInput } from "../characters/cast";
 import {
+  computeActorLivePos,
   evaluateCamera,
-  evaluateMouth,
-  findPunchWordFrame,
-  getExpressionSwapFrames,
-  getSlotEmote,
-  getSlotExpression,
+  evaluateStrictMouth,
+  getActorSwapFrames,
   type DofTarget,
 } from "../director";
-import type { Episode, SlotId } from "../../schema/episode.schema";
+import type { CastRole, Episode, LightingPreset } from "../../schema/episode.schema";
 
-const computeSightLines = (episode: Episode): Ray[] => {
-  const out: Ray[] = [];
-  const step = Math.max(1, Math.floor(episode.duration_frames / 30));
-  for (let f = 0; f < episode.duration_frames; f += step) {
-    const { cam } = evaluateCamera(episode, f);
-    const o = V(...cam.pos);
-    const look = V(...cam.look);
-    const fw = look.clone().sub(o);
-    const len = fw.length();
-    fw.normalize();
-    const rt = fw.clone().cross(V(0, 1, 0)).normalize();
-    const up = rt.clone().cross(fw);
-    const ty = Math.tan((cam.fov * Math.PI) / 360);
-    const tx = ty * (9 / 16);
-    for (const [sx, sy] of [
-      [0, 0],
-      [-0.5, 0],
-      [0.5, 0],
-    ]) {
-      out.push({
-        o,
-        d: fw.clone().addScaledVector(rt, sx * tx).addScaledVector(up, sy * ty),
-        len,
-        core: sx === 0 && sy === 0,
-      });
-    }
-  }
-  return out;
-};
+// Clean formation offsets when an actor spawns as a synchronized squad (count: 2..5)
+const SQUAD_OFFSETS: [number, number][] = [
+  [0, 0],
+  [-0.65, -0.35],
+  [0.65, -0.45],
+  [-1.2, -0.75],
+  [1.15, -0.82],
+];
 
 export class ComedyWorld {
   root = new THREE.Group();
   private episode: Episode;
-  private setMeta: SetMetadata;
+  private storyWorld: BuiltWorld;
+  private rigs: StoryRigsManager;
+  private castMap = new Map<string, CastRole>();
   private pool = new Pool();
   private actors: Actor[] = [];
   private fxs: Fx[] = [];
@@ -61,8 +46,8 @@ export class ComedyWorld {
   private skyMat: THREE.ShaderMaterial;
   private fog = new THREE.Fog("#b8d0ec", 25, 300);
   private clouds: THREE.Mesh[] = [];
-  private sunCache = new Map<number, THREE.Vector3>();
-  private swapFramesBySlot: Record<SlotId, number[]>;
+  private sunCache = new Map<string, THREE.Vector3>();
+  private swapFramesByActor: Record<string, number[]>;
 
   constructor(episode: Episode) {
     this.episode = episode;
@@ -70,7 +55,9 @@ export class ComedyWorld {
     const L = LIGHTS[episode.lighting];
     const K = LOOK[episode.lighting];
 
-    // 5-stop elevation sky sphere (on NOINK so horizon never gets outlined)
+    for (const c of episode.cast) this.castMap.set(c.id, c);
+
+    // 5-stop elevation sky sphere (NOINK)
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: {
         c0: { value: new THREE.Color() },
@@ -99,7 +86,6 @@ export class ComedyWorld {
     this.sky.layers.set(NOINK);
     R.add(this.sky);
 
-    // 3-tone cumulus clouds on NOINK (visible in street set and through room windows)
     const cloudMaps = [0, 1, 2, 3].map((k) => cloudHD(k, K.cloud));
     for (let i = 0; i < 6; i++) {
       const a = -Math.PI * 0.8 + (i / 5) * Math.PI * 0.6;
@@ -122,34 +108,27 @@ export class ComedyWorld {
       R.add(m);
     }
 
-    // Light rig
     this.hemi = new THREE.HemisphereLight(L.sky, L.ground, L.hemiI);
     this.sun = new THREE.DirectionalLight(L.sunCol, L.sunI);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     R.add(this.hemi, this.sun, this.sun.target);
 
-    // Build active comedy set with sight-line rays
-    const rays = computeSightLines(episode);
-    this.setMeta = buildComedySet(episode.set, R, rays);
-
-    this.swapFramesBySlot = {
-      a: getExpressionSwapFrames(episode, "a"),
-      b: getExpressionSwapFrames(episode, "b"),
-      c: getExpressionSwapFrames(episode, "c"),
-    };
+    this.storyWorld = buildStoryWorld(episode.world, episode.world_config, R);
+    this.rigs = new StoryRigsManager(R, this.storyWorld);
+    this.swapFramesByActor = getActorSwapFrames(episode);
   }
 
   get isIndoor(): boolean {
-    return this.setMeta.isIndoor;
+    return this.storyWorld.isIndoor;
   }
 
-  /** Camera-relative sun frozen per beat/shot (world.ts contract) */
-  private shotSun(beatIdx: number, L: LightPreset): THREE.Vector3 {
-    let v = this.sunCache.get(beatIdx);
+  private shotSun(shotIdx: number, lightKey: LightingPreset, L: LightPreset): THREE.Vector3 {
+    const ck = `${shotIdx}|${lightKey}`;
+    let v = this.sunCache.get(ck);
     if (v) return v;
-    const beat = this.episode.beats[beatIdx];
-    const { cam } = evaluateCamera(this.episode, beat.start_frame);
+    const shot = this.episode.shots[shotIdx];
+    const { cam } = evaluateCamera(this.episode, this.storyWorld.anchors, shot.start_frame);
     let fx = cam.look[0] - cam.pos[0];
     let fz = cam.look[2] - cam.pos[2];
     const fn = Math.hypot(fx, fz) || 1;
@@ -160,7 +139,7 @@ export class ComedyWorld {
     const hx = fx * Math.cos(az) - fz * Math.sin(az);
     const hz = fz * Math.cos(az) + fx * Math.sin(az);
     v = new THREE.Vector3(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize();
-    this.sunCache.set(beatIdx, v);
+    this.sunCache.set(ck, v);
     return v;
   }
 
@@ -174,15 +153,19 @@ export class ComedyWorld {
     return this.fxs[i];
   }
 
-  update(f: number, cam: THREE.PerspectiveCamera, scene: THREE.Scene): DofTarget {
+  update(
+    f: number,
+    cam: THREE.PerspectiveCamera,
+    scene: THREE.Scene
+  ): { dof: DofTarget; activeLighting: LightingPreset } {
     const ep = this.episode;
-    const L = LIGHTS[ep.lighting];
-    const K = LOOK[ep.lighting];
+    const { cam: c, dof, shotIndex, shotProgress } = evaluateCamera(ep, this.storyWorld.anchors, f);
+    const shot = ep.shots[shotIndex];
+    const activeLighting: LightingPreset = shot.lighting_override ?? ep.lighting;
+    const L = LIGHTS[activeLighting];
+    const K = LOOK[activeLighting];
+    const timeSec = f / ep.fps;
 
-    const { cam: c, dof, beatIndex } = evaluateCamera(ep, f);
-    const beat = ep.beats[beatIndex];
-
-    // Camera setup
     cam.position.set(...c.pos);
     cam.up.set(0, 1, 0);
     cam.lookAt(...c.look);
@@ -194,16 +177,15 @@ export class ComedyWorld {
     cam.updateMatrixWorld();
     cam.layers.enable(NOINK);
 
-    // Camera-relative sun frozen per beat + two-tone / CHAR uniforms
-    const sunDir = this.shotSun(beatIndex, L);
+    const sunDir = this.shotSun(shotIndex, activeLighting, L);
     const focus = V(...c.look);
     this.hemi.color.set(L.sky);
     this.hemi.groundColor.set(L.ground);
     this.hemi.intensity = L.hemiI;
     this.sun.color.set(L.sunCol);
     this.sun.intensity = L.sunI;
-    const Rr = 10;
-    this.sun.position.copy(focus).addScaledVector(sunDir, 30);
+    const Rr = 14;
+    this.sun.position.copy(focus).addScaledVector(sunDir, 34);
     this.sun.target.position.copy(focus);
     const sc = this.sun.shadow.camera;
     sc.left = -Rr;
@@ -211,7 +193,7 @@ export class ComedyWorld {
     sc.top = Rr;
     sc.bottom = -Rr;
     sc.near = 2;
-    sc.far = 90;
+    sc.far = 96;
     sc.updateProjectionMatrix();
     this.sun.shadow.bias = L.bias;
     this.sun.shadow.normalBias = L.normalBias;
@@ -231,7 +213,6 @@ export class ComedyWorld {
     CHAR.uBodyGrad.value = L.bodyGrad;
     CHAR.uSideTint.value.set(...L.sideTint);
 
-    // Sky & fog (horizon matched, tone-map inverted)
     const su = this.skyMat.uniforms;
     K.sky.c.forEach((h, i) => untone(h, su["c" + i].value));
     const eRad = K.sky.e.map((deg) => THREE.MathUtils.degToRad(deg));
@@ -243,47 +224,64 @@ export class ComedyWorld {
     scene.fog = this.fog;
     scene.background = null;
 
-    for (const cm of this.clouds) cm.lookAt(cam.position.x, cm.position.y, cam.position.z);
+    for (const cm of this.clouds) {
+      cm.visible = activeLighting !== "night_moon";
+      cm.lookAt(cam.position.x, cm.position.y, cam.position.z);
+    }
 
-    // Stage 2D cast billboards + contact blobs + comic FX
-    const slots = SET_METADATA[ep.set].slots;
-    const beatTime = Math.max(0, (f - beat.start_frame) / ep.fps);
-    const punchFrame = findPunchWordFrame(beat) ?? beat.start_frame;
+    // Update 3D world animations + JSON storytelling rigs
+    this.storyWorld.update(timeSec, shot, shotProgress);
+    const activePropWorldPos = this.rigs.update(timeSec, shot, shotProgress, cam);
 
-    const actorInputs: ActorFrameInput[] = ep.cast.map((member) => {
-      const { mouth, speaking } = evaluateMouth(beat, member.slot, f);
-      const facing: -1 | 0 | 1 = member.slot === "a" ? 1 : member.slot === "b" ? -1 : 0;
-      let sfxBurstU: number | undefined;
-      if (member.slot === beat.speaker && isBurstSfx(beat.sfx)) {
-        const u = (f - punchFrame) / 8;
-        if (u >= 0 && u < 1) sfxBurstU = u;
+    // DYNAMIC FOREGROUND PROP AUTOFOCUS:
+    // Whenever Newspaper, CCTV, X-Ray, Calendar/Gauge, Explosion, or BulletTime is active,
+    // snap LensBlur focal distance directly onto that prop's world coordinates!
+    const finalDof: DofTarget = activePropWorldPos
+      ? {
+          focus: [activePropWorldPos.x, activePropWorldPos.y, activePropWorldPos.z],
+          cInf: shot.rig?.type === "explosion_climax" ? 4 : 11,
+        }
+      : dof;
+
+    // Stage active 2D cast members (with real-time movement + squad count 1..5 + strict speaker-only lip-sync)
+    const shotTime = Math.max(0, (f - shot.start_frame) / ep.fps);
+    const actorInputs: ActorFrameInput[] = [];
+    for (const a of shot.actors) {
+      if (!a.visible) continue;
+      const baseRole = this.castMap.get(a.id);
+      if (!baseRole) continue;
+      const live = computeActorLivePos(a, this.storyWorld.anchors, shotProgress);
+      const { mouth, speaking } = evaluateStrictMouth(shot, a.id, f);
+      const squadCount = Math.max(1, Math.min(5, a.count ?? 1));
+
+      for (let si = 0; si < squadCount; si++) {
+        const [ox, oz] = SQUAD_OFFSETS[si] ?? [0, 0];
+        const role: CastRole =
+          si === 0 ? baseRole : { ...baseRole, id: `${baseRole.id}_${si}`, seed: baseRole.seed + si * 19 };
+        let sfxBurstU: number | undefined;
+        if (si === 0 && isBurstSfx(shot.sfx) && (speaking || a.gag_fx === "anger_purple")) {
+          const u = (f - shot.start_frame) / 8;
+          if (u >= 0 && u < 1) sfxBurstU = u;
+        }
+        actorInputs.push({
+          role,
+          pos: [live.pos[0] + ox, live.pos[1], live.pos[2] + oz],
+          facing: a.facing,
+          expr: a.expression,
+          pose: a.pose,
+          mouth: si === 0 ? mouth : "closed",
+          mouthMood: a.mouth_mood,
+          speaking: si === 0 ? speaking : false,
+          gagFx: si === 0 ? a.gag_fx : "none",
+          shotTime: shotTime + si * 0.08,
+          swapFrames: this.swapFramesByActor[a.id] ?? [],
+          sfxBurstU,
+        });
       }
-      return {
-        slot: member.slot,
-        character: member.character,
-        pos: slots[member.slot],
-        facing,
-        expr: getSlotExpression(beat, member.slot),
-        emote: getSlotEmote(beat, member.slot),
-        mouth,
-        speaking,
-        beatTime,
-        swapFrames: this.swapFramesBySlot[member.slot],
-        sfxBurstU,
-      };
-    });
+    }
 
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
-    const st = buildCastStage(
-      actorInputs,
-      f,
-      ep.fps,
-      ep.lighting,
-      cam.position,
-      right,
-      sunDir,
-      this.setMeta.steamSpots
-    );
+    const st = buildCastStage(actorInputs, f, ep.fps, activeLighting, cam.position, right, sunDir);
 
     let ai = 0;
     const used: Actor[] = [];
@@ -323,6 +321,6 @@ export class ComedyWorld {
     for (const a of used) a.bind();
     for (const e of fused) e.bind();
 
-    return dof;
+    return { dof: finalDof, activeLighting };
   }
 }

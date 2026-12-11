@@ -100,7 +100,7 @@ def main() -> None:
             "instagram": {"status": "queued", "media_id": None, "published_at": None, "error": None},
         }
         queue_data["items"].append(queue_item)
-        added_rows.append((pub_date, ep_id, ep_json.get("set", ""), ep_json.get("title", "")))
+        added_rows.append((pub_date, ep_id, ep_json.get("world", ep_json.get("set", "")), ep_json.get("title", "")))
 
         if ep_id not in existing_hist_ids:
             history_data["episodes"].append(
@@ -108,7 +108,7 @@ def main() -> None:
                     "episode_id": ep_id,
                     "created_date": today_ist.isoformat(),
                     "publish_date": pub_date,
-                    "set": ep_json.get("set", ""),
+                    "world": ep_json.get("world", ep_json.get("set", "")),
                     "cast": m_entry.get("cast", []),
                     "title": ep_json.get("title", ""),
                     "premise_summary": m_entry.get("premise_summary", ""),
@@ -121,13 +121,13 @@ def main() -> None:
     HISTORY_PATH.write_text(json.dumps(history_data, indent=2) + "\n", encoding="utf-8")
 
     # Clean ASCII summary table
-    print("\n+--------------+------------------+--------+------------------------------------------------+")
-    print("| Publish IST  | Episode ID       | Set    | Title                                          |")
-    print("+--------------+------------------+--------+------------------------------------------------+")
-    for pub_date, ep_id, set_name, title in added_rows:
+    print("\n+--------------+------------------+---------------------+------------------------------------------------+")
+    print("| Publish IST  | Episode ID       | World               | Title                                          |")
+    print("+--------------+------------------+---------------------+------------------------------------------------+")
+    for pub_date, ep_id, world_name, title in added_rows:
         t_clip = (title[:44] + "..") if len(title) > 46 else title
-        print(f"| {pub_date:<12} | {ep_id:<16} | {set_name:<6} | {t_clip:<46} |")
-    print("+--------------+------------------+--------+------------------------------------------------+\n")
+        print(f"| {pub_date:<12} | {ep_id:<16} | {world_name:<19} | {t_clip:<46} |")
+    print("+--------------+------------------+---------------------+------------------------------------------------+\n")
 
 
 if __name__ == "__main__":

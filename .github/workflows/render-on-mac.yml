@@ -1,0 +1,80 @@
+name: Render Batch on Mac (Self-Hosted)
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: 'Number of videos to generate and render (e.g. 1 for test, 7 for weekly batch)'
+        type: string
+        default: '7'
+      upload_release:
+        description: 'Upload to GitHub Release & queue in state/queue.json (false = dry-run artifact only)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  render-mac:
+    runs-on: [self-hosted, macOS, ARM64]
+    if: ${{ github.actor == 'iizzii' }}
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure PATH, M4 guardrails, and runtime dependencies
+        shell: bash
+        run: |
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/bin" >> "$GITHUB_PATH"
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          mkdir -p "$PWD/tmp/remotion-tmp"
+          echo "REMOTION_TMP=$PWD/tmp/remotion-tmp" >> "$GITHUB_ENV"
+          echo "TMPDIR=$PWD/tmp/remotion-tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$PWD/tmp/remotion-tmp" >> "$GITHUB_ENV"
+          echo "TMP=$PWD/tmp/remotion-tmp" >> "$GITHUB_ENV"
+
+          npm ci --no-audit --no-fund
+          if [ ! -x ".venv/bin/python" ]; then
+            python3 -m venv .venv
+          fi
+          .venv/bin/pip install -q -r requirements.txt
+
+      - name: Generate & render videos on M4 Metal GPU
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          INPUT_COUNT: ${{ inputs.count }}
+          INPUT_UPLOAD_RELEASE: ${{ inputs.upload_release }}
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PWD/.venv/bin:$PATH"
+          if [ -f "$HOME/.fiblets/.env" ]; then
+            set -a
+            source "$HOME/.fiblets/.env"
+            set +a
+          fi
+          EXTRA_ARGS=()
+          if [ "$INPUT_UPLOAD_RELEASE" != "true" ]; then
+            EXTRA_ARGS+=(--no-queue)
+          fi
+          bash scripts/run_weekly_batch.sh --count "${INPUT_COUNT}" "${EXTRA_ARGS[@]}"
+
+      - name: Upload dry-run MP4 preview artifact
+        if: ${{ inputs.upload_release == false }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fiblets-dry-run-mp4s-${{ github.run_id }}
+          path: out/batch_*/*.mp4
+          retention-days: 3
+
+      - name: Clean runner workspace tmp/ and out/
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$PWD/tmp" "$PWD/out"

@@ -14,7 +14,7 @@ on:
       caption:
         description: 'Telegram video caption'
         required: false
-        default: '2D-March-Pipeline Preview Short'
+        default: 'fiblets Preview Short'
         type: string
 
 permissions:

@@ -1,57 +1,72 @@
-// Safe-zone word-synced speaker-colored captions for YouTube Shorts & Instagram Reels.
-// Positioned strictly inside top: 66%..76%, left >= 12%, right >= 18% so platform UI buttons never obscure text.
+// Ricks-Clips-style viral storytelling captions:
+//   - 1 to 3 short words per chunk (prefer 1-2 words, rapid 0.3s-0.55s cadence)
+//   - Pure white bold sans-serif (Montserrat Black / Inter Black / Arial Black), clean mixed case with punctuation
+//   - Thick solid black outline + crisp soft drop shadow
+//   - Explicit whitespace (words.join(" ")) + wordSpacing: "0.22em" -> ZERO glued words ever
+//   - Lower-middle Shorts/Reels safe zone (bottom: 19%, left: 12%, right: 16%)
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { CAST_STYLES, INK } from "./characters/toon";
-import { beatIndexAt } from "./director";
+import { shotIndexAt } from "./director";
 import type { Episode, WordTiming } from "../schema/episode.schema";
 
-const CHUNK_SIZE = 3;
-
-function buildChunks(words: WordTiming[]): WordTiming[][] {
+function buildRapidChunks(words: WordTiming[]): WordTiming[][] {
   const chunks: WordTiming[][] = [];
   let i = 0;
   while (i < words.length) {
-    const remaining = words.length - i;
-    // Avoid awkward 1-word orphan at the end: prefer 2+2 instead of 3+1
-    const take = remaining === 4 ? 2 : Math.min(CHUNK_SIZE, remaining);
-    chunks.push(words.slice(i, i + take));
-    i += take;
+    const first = words[i];
+    const cleanLen = first.word.replace(/[^a-zA-Z0-9]/g, "").length;
+    if (cleanLen >= 9 || /[.!?]$/.test(first.word) || i === words.length - 1) {
+      chunks.push([first]);
+      i += 1;
+      continue;
+    }
+    const second = words[i + 1];
+    const twoLen = first.word.length + second.word.length;
+    const canTakeThird =
+      i + 2 < words.length &&
+      !/[,.!?]$/.test(second.word) &&
+      twoLen <= 8 &&
+      words[i + 2].word.length <= 5;
+    if (canTakeThird) {
+      chunks.push([first, second, words[i + 2]]);
+      i += 3;
+    } else if (twoLen <= 14) {
+      chunks.push([first, second]);
+      i += 2;
+    } else {
+      chunks.push([first]);
+      i += 1;
+    }
   }
   return chunks;
 }
 
 export const CaptionsOverlay: React.FC<{ episode: Episode }> = ({ episode }) => {
   const f = useCurrentFrame();
-  const idx = beatIndexAt(episode, f);
-  const beat = episode.beats[idx];
+  const idx = shotIndexAt(episode, f);
+  const shot = episode.shots[idx];
 
-  if (!beat || f < beat.start_frame || f > beat.end_frame) return null;
+  if (!shot || f < shot.start_frame || f > shot.end_frame) return null;
 
-  const speakerMember = episode.cast.find((c) => c.slot === beat.speaker) ?? episode.cast[0];
-  const accentColor = CAST_STYLES[speakerMember.character].captionColor;
-
-  // Build fallback word timings from beat.text if words[] is empty
   const words: WordTiming[] =
-    beat.words.length > 0
-      ? beat.words
+    shot.words.length > 0
+      ? shot.words
       : (() => {
-          const toks = beat.text.trim().split(/\s+/).filter(Boolean);
-          const span = Math.max(1, beat.end_frame - beat.start_frame);
+          const toks = shot.text.trim().split(/\s+/).filter(Boolean);
+          const span = Math.max(1, shot.end_frame - shot.start_frame);
           const step = span / Math.max(1, toks.length);
           return toks.map((word, wi) => ({
             word,
-            start_frame: Math.round(beat.start_frame + wi * step),
-            end_frame: Math.round(beat.start_frame + (wi + 1) * step) - 1,
+            start_frame: Math.round(shot.start_frame + wi * step),
+            end_frame: Math.round(shot.start_frame + (wi + 1) * step) - 1,
           }));
         })();
 
-  const chunks = buildChunks(words);
+  const chunks = buildRapidChunks(words);
   let activeChunk = chunks.find(
     (ch) => f >= ch[0].start_frame && f <= ch[ch.length - 1].end_frame
   );
   if (!activeChunk) {
-    // Between word gaps within the beat, hold the latest started chunk
     for (const ch of chunks) {
       if (f >= ch[0].start_frame) activeChunk = ch;
     }
@@ -59,56 +74,47 @@ export const CaptionsOverlay: React.FC<{ episode: Episode }> = ({ episode }) => 
   }
   if (!activeChunk) return null;
 
-  const punchClean = beat.punch_word?.toLowerCase().replace(/[^a-z0-9]/g, "") ?? "";
+  // Hide captions cleanly during post-climax visual hold after final word finishes + 0.25s
+  const lastWordEnd = words[words.length - 1]?.end_frame ?? shot.end_frame;
+  if (idx === episode.shots.length - 1 && f > lastWordEnd + 8) return null;
+
+  const chunkAge = Math.max(0, f - activeChunk[0].start_frame);
+  const popScale = chunkAge < 3 ? 0.94 + (chunkAge / 3) * 0.06 : 1.0;
+  const chunkText = activeChunk.map((w) => w.word.trim()).join(" ");
 
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       <div
         style={{
           position: "absolute",
-          top: "66%",
-          height: "10%",
+          bottom: "19%",
           left: "12%",
-          right: "18%",
+          right: "16%",
           display: "flex",
-          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "center",
-          alignContent: "center",
-          gap: "12px 16px",
+          transform: `scale(${popScale})`,
           textAlign: "center",
         }}
       >
-        {activeChunk.map((w, wi) => {
-          const isActive = f >= w.start_frame && f <= w.end_frame;
-          const isPunch =
-            punchClean.length > 0 &&
-            w.word.toLowerCase().replace(/[^a-z0-9]/g, "").includes(punchClean);
-          const color = isActive ? (isPunch ? "#ffe45e" : accentColor) : "#ffffff";
-          const scale = isActive ? (isPunch ? 1.12 : 1.07) : 1.0;
-
-          return (
-            <span
-              key={`${beat.id}-${w.start_frame}-${wi}`}
-              style={{
-                display: "inline-block",
-                fontFamily: "'Arial Black', 'Impact', 'Helvetica Neue', sans-serif",
-                fontWeight: 900,
-                fontSize: isPunch && isActive ? 64 : 58,
-                lineHeight: 1.08,
-                letterSpacing: "0.01em",
-                textTransform: "uppercase",
-                color,
-                transform: `scale(${scale})`,
-                WebkitTextStroke: `11px ${INK}`,
-                paintOrder: "stroke fill",
-                textShadow: `0 6px 0 ${INK}, 0 10px 22px rgba(20, 12, 24, 0.55)`,
-              }}
-            >
-              {w.word}
-            </span>
-          );
-        })}
+        <span
+          style={{
+            display: "inline-block",
+            fontFamily: "'Montserrat', 'Inter', 'Arial Black', 'Helvetica Neue', sans-serif",
+            fontWeight: 900,
+            fontSize: 68,
+            lineHeight: 1.12,
+            letterSpacing: "0.02em",
+            wordSpacing: "0.24em",
+            whiteSpace: "pre-wrap",
+            color: "#ffffff",
+            WebkitTextStroke: "12px #000000",
+            paintOrder: "stroke fill",
+            textShadow: "0 6px 0 #000000, 0 12px 26px rgba(0, 0, 0, 0.72)",
+          }}
+        >
+          {chunkText}
+        </span>
       </div>
     </AbsoluteFill>
   );

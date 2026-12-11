@@ -1,432 +1,934 @@
 {
-  "episode_id": "ep_20261211_01",
-  "title": "When Your Boss Schedules a 4:59 PM Call",
-  "set": "office",
-  "lighting": "office_cool",
+  "episode_id": "ep_20261210_01",
+  "title": "Why This Prisoner Dug Straight Toward the Vault",
+  "pillar": "heist_loophole",
+  "world": "underground_cutaway",
+  "world_config": {
+    "facility_mode": "cellblock",
+    "underground_mode": "tunnel_vault",
+    "landmark": "armored_tree",
+    "banner_text": "CENTRAL TERMINAL",
+    "hull_cutaway": true
+  },
+  "lighting": "day",
   "fps": 30,
-  "duration_frames": 715,
-  "audio_file": "tmp/preview/preview_mix.wav",
+  "duration_frames": 2270,
+  "audio_file": "",
+  "music_track": "heist_pizzicato",
   "cast": [
     {
-      "slot": "a",
-      "character": "sam"
+      "id": "inmate",
+      "name": "Eddie",
+      "outfit": "prison_jumpsuit",
+      "hat": "headlamp",
+      "facial_hair": "none",
+      "glasses": "none",
+      "skin": "#ffe2c2",
+      "seed": 17,
+      "build": "adult"
     },
     {
-      "slot": "b",
-      "character": "boss"
+      "id": "warden",
+      "name": "Warden Vance",
+      "outfit": "tycoon_suit",
+      "hat": "top_hat",
+      "facial_hair": "mustache",
+      "glasses": "none",
+      "skin": "#f3c8a2",
+      "seed": 53,
+      "build": "stout"
+    },
+    {
+      "id": "guard",
+      "name": "Prison Guard",
+      "outfit": "guard_uniform",
+      "hat": "guard_cap",
+      "facial_hair": "none",
+      "glasses": "aviators",
+      "skin": "#f6d4b2",
+      "seed": 31,
+      "build": "adult"
     }
   ],
-  "beats": [
+  "shots": [
     {
-      "id": "b1",
-      "speaker": "b",
-      "text": "Quick five-minute sync before you log off?",
-      "start_frame": 8,
-      "end_frame": 96,
-      "camera": "wide_establishing",
-      "expressions": {
-        "a": "deadpan",
-        "b": "smug"
-      },
-      "emotes": {
-        "a": "slump",
-        "b": "lean_in"
-      },
-      "sfx": "ding",
-      "punch_word": "five-minute",
-      "words": [
+      "id": "s01",
+      "act": 1,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Why did this prisoner dig straight toward the warden's vault?",
+      "start_frame": 2,
+      "end_frame": 107,
+      "shot_type": "bullet_cam",
+      "target_id": "inmate",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
         {
-          "word": "Quick",
-          "start_frame": 10,
-          "end_frame": 19
-        },
-        {
-          "word": "five-minute",
-          "start_frame": 20,
-          "end_frame": 35
-        },
-        {
-          "word": "sync",
-          "start_frame": 36,
-          "end_frame": 45
-        },
-        {
-          "word": "before",
-          "start_frame": 45,
-          "end_frame": 54
-        },
-        {
-          "word": "you",
-          "start_frame": 55,
-          "end_frame": 58
-        },
-        {
-          "word": "log",
-          "start_frame": 58,
-          "end_frame": 65
-        },
-        {
-          "word": "off?",
-          "start_frame": 66,
-          "end_frame": 77
+          "id": "inmate",
+          "anchor": "surface_left",
+          "facing": 1,
+          "expression": "focused",
+          "pose": "digging",
+          "mouth_mood": "positive",
+          "gag_fx": "impact_sparks",
+          "count": 1,
+          "visible": true
         }
-      ]
+      ],
+      "sfx": "shovel_dig",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
+      }
     },
     {
-      "id": "b2",
-      "speaker": "a",
-      "text": "It is 4:59 on a Friday and my backpack is on.",
-      "start_frame": 101,
-      "end_frame": 203,
-      "camera": "closeup_a",
-      "expressions": {
-        "a": "deadpan",
-        "b": "smug"
-      },
-      "emotes": {
-        "a": "shake_head",
-        "b": "idle_bob"
-      },
-      "sfx": null,
-      "punch_word": "4:59",
-      "words": [
+      "id": "s02",
+      "act": 1,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Instead of tunneling toward freedom, he dug deeper inside.",
+      "start_frame": 110,
+      "end_frame": 205,
+      "shot_type": "two_shot_connected",
+      "target_id": "inmate",
+      "secondary_target_id": "guard",
+      "pause_before_reveal": false,
+      "actors": [
         {
-          "word": "It",
-          "start_frame": 104,
-          "end_frame": 109
+          "id": "inmate",
+          "anchor": "surface_left",
+          "facing": 1,
+          "expression": "smug",
+          "pose": "digging",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
         },
         {
-          "word": "is",
-          "start_frame": 110,
-          "end_frame": 113
-        },
-        {
-          "word": "4:59",
-          "start_frame": 114,
-          "end_frame": 138
-        },
-        {
-          "word": "on",
-          "start_frame": 138,
-          "end_frame": 141
-        },
-        {
-          "word": "a",
-          "start_frame": 141,
-          "end_frame": 143
-        },
-        {
-          "word": "Friday",
-          "start_frame": 143,
-          "end_frame": 159
-        },
-        {
-          "word": "and",
-          "start_frame": 161,
-          "end_frame": 165
-        },
-        {
-          "word": "my",
-          "start_frame": 165,
-          "end_frame": 170
-        },
-        {
-          "word": "backpack",
-          "start_frame": 170,
-          "end_frame": 186
-        },
-        {
-          "word": "is",
-          "start_frame": 186,
-          "end_frame": 190
-        },
-        {
-          "word": "on.",
-          "start_frame": 190,
-          "end_frame": 199
+          "id": "guard",
+          "anchor": "surface_right",
+          "facing": -1,
+          "expression": "deadpan",
+          "pose": "holding_mug",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
         }
-      ]
+      ],
+      "sfx": "whoosh_fast",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
+      }
     },
     {
-      "id": "b3",
-      "speaker": "b",
-      "text": "Love the hustle! Just three tiny slides to align our synergy.",
+      "id": "s03",
+      "act": 2,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "You see, Ironwood Prison bragged it was completely unbreakable.",
       "start_frame": 208,
-      "end_frame": 359,
-      "camera": "over_shoulder_b",
-      "expressions": {
-        "a": "eye_roll",
-        "b": "laughing"
+      "end_frame": 303,
+      "shot_type": "prop_rig",
+      "target_id": "prop_rig",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [],
+      "sfx": "paper_flip",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
       },
-      "emotes": {
-        "a": "facepalm",
-        "b": "talk_bounce"
-      },
-      "sfx": "pop",
-      "punch_word": "synergy",
-      "words": [
-        {
-          "word": "Love",
-          "start_frame": 211,
-          "end_frame": 221
-        },
-        {
-          "word": "the",
-          "start_frame": 221,
-          "end_frame": 224
-        },
-        {
-          "word": "hustle!",
-          "start_frame": 224,
-          "end_frame": 240
-        },
-        {
-          "word": "Just",
-          "start_frame": 264,
-          "end_frame": 272
-        },
-        {
-          "word": "three",
-          "start_frame": 272,
-          "end_frame": 279
-        },
-        {
-          "word": "tiny",
-          "start_frame": 280,
-          "end_frame": 290
-        },
-        {
-          "word": "slides",
-          "start_frame": 291,
-          "end_frame": 303
-        },
-        {
-          "word": "to",
-          "start_frame": 304,
-          "end_frame": 307
-        },
-        {
-          "word": "align",
-          "start_frame": 307,
-          "end_frame": 318
-        },
-        {
-          "word": "our",
-          "start_frame": 319,
-          "end_frame": 322
-        },
-        {
-          "word": "synergy.",
-          "start_frame": 322,
-          "end_frame": 340
-        }
-      ]
+      "rig": {
+        "type": "newspaper",
+        "paper_name": "THE DAILY CHRONICLE",
+        "headline": "ESCAPE-PROOF PRISON OPENS!",
+        "subhead": "ZERO BREACHES GUARANTEED",
+        "illustration": "prison"
+      }
     },
     {
-      "id": "b4",
-      "speaker": "a",
-      "text": "Last time your three slides lasted until Tuesday.",
-      "start_frame": 364,
-      "end_frame": 442,
-      "camera": "two_shot",
-      "expressions": {
-        "a": "angry",
-        "b": "neutral"
-      },
-      "emotes": {
-        "a": "lean_in",
-        "b": "idle_bob"
-      },
-      "sfx": "whoosh",
-      "punch_word": "Tuesday",
-      "words": [
+      "id": "s04",
+      "act": 2,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Sixty uniformed guards locked down the front gate.",
+      "start_frame": 306,
+      "end_frame": 390,
+      "shot_type": "two_shot_connected",
+      "target_id": "warden",
+      "secondary_target_id": "guard",
+      "pause_before_reveal": false,
+      "actors": [
         {
-          "word": "Last",
-          "start_frame": 367,
-          "end_frame": 378
+          "id": "warden",
+          "anchor": "surface_left",
+          "facing": 1,
+          "expression": "smug",
+          "pose": "idle",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
         },
         {
-          "word": "time",
-          "start_frame": 378,
-          "end_frame": 383
-        },
-        {
-          "word": "your",
-          "start_frame": 383,
-          "end_frame": 386
-        },
-        {
-          "word": "three",
-          "start_frame": 387,
-          "end_frame": 393
-        },
-        {
-          "word": "slides",
-          "start_frame": 393,
-          "end_frame": 405
-        },
-        {
-          "word": "lasted",
-          "start_frame": 405,
-          "end_frame": 418
-        },
-        {
-          "word": "until",
-          "start_frame": 418,
-          "end_frame": 424
-        },
-        {
-          "word": "Tuesday.",
-          "start_frame": 425,
-          "end_frame": 439
+          "id": "guard",
+          "anchor": "surface_right",
+          "facing": -1,
+          "expression": "proud",
+          "pose": "saluting",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 3,
+          "visible": true
         }
-      ]
+      ],
+      "sfx": null,
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
+      }
     },
     {
-      "id": "b5",
-      "speaker": "b",
-      "text": "Great point! Let's circle back by scheduling a pre-sync right now.",
-      "start_frame": 447,
-      "end_frame": 601,
-      "camera": "dutch_twist",
-      "expressions": {
-        "a": "panic",
-        "b": "smug"
-      },
-      "emotes": {
-        "a": "jump_shock",
-        "b": "talk_bounce"
-      },
-      "sfx": "record_scratch",
-      "punch_word": "pre-sync",
-      "words": [
+      "id": "s05",
+      "act": 2,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Right beneath the courtyard sat an armored gold vault.",
+      "start_frame": 393,
+      "end_frame": 488,
+      "shot_type": "crane_cutaway",
+      "target_id": "world_cutaway",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
         {
-          "word": "Great",
-          "start_frame": 450,
-          "end_frame": 460
-        },
-        {
-          "word": "point!",
-          "start_frame": 460,
-          "end_frame": 474
-        },
-        {
-          "word": "Let's",
-          "start_frame": 498,
-          "end_frame": 507
-        },
-        {
-          "word": "circle",
-          "start_frame": 507,
-          "end_frame": 517
-        },
-        {
-          "word": "back",
-          "start_frame": 517,
-          "end_frame": 525
-        },
-        {
-          "word": "by",
-          "start_frame": 526,
-          "end_frame": 529
-        },
-        {
-          "word": "scheduling",
-          "start_frame": 530,
-          "end_frame": 545
-        },
-        {
-          "word": "a",
-          "start_frame": 545,
-          "end_frame": 547
-        },
-        {
-          "word": "pre-sync",
-          "start_frame": 548,
-          "end_frame": 563
-        },
-        {
-          "word": "right",
-          "start_frame": 563,
-          "end_frame": 570
-        },
-        {
-          "word": "now.",
-          "start_frame": 570,
-          "end_frame": 580
+          "id": "inmate",
+          "anchor": "tunnel_left",
+          "facing": 1,
+          "expression": "focused",
+          "pose": "peeking_binoculars",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
         }
-      ]
+      ],
+      "sfx": "ding",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      }
     },
     {
-      "id": "b6",
-      "speaker": "a",
-      "text": "Suddenly my Wi-Fi just moved to another continent.",
-      "start_frame": 612,
-      "end_frame": 703,
-      "camera": "punch_in_zoom",
-      "expressions": {
-        "a": "deadpan",
-        "b": "shocked"
+      "id": "s06",
+      "act": 2,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Here's the catch: Eddie didn't hide his digging at all.",
+      "start_frame": 491,
+      "end_frame": 596,
+      "shot_type": "closeup_head",
+      "target_id": "inmate",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "inmate",
+          "anchor": "tunnel_mid",
+          "facing": 1,
+          "expression": "smug",
+          "pose": "sawing",
+          "mouth_mood": "positive",
+          "gag_fx": "impact_sparks",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": "metal_saw",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      }
+    },
+    {
+      "id": "s07",
+      "act": 3,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Every night, security cameras caught him banging on steel pipes.",
+      "start_frame": 599,
+      "end_frame": 704,
+      "shot_type": "prop_rig",
+      "target_id": "prop_rig",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [],
+      "sfx": "xray_beep",
+      "words": [],
+      "lighting_override": "night_moon",
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
       },
-      "emotes": {
-        "a": "slow_turn",
-        "b": "jump_shock"
+      "rig": {
+        "type": "screen_monitor",
+        "mode": "cctv",
+        "cam_label": "CAM 04 - YARD",
+        "readout_label": "MOTION",
+        "silhouette": "inmate"
+      }
+    },
+    {
+      "id": "s08",
+      "act": 3,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "The warden and guards watched the feed and laughed.",
+      "start_frame": 707,
+      "end_frame": 802,
+      "shot_type": "two_shot_connected",
+      "target_id": "warden",
+      "secondary_target_id": "guard",
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "warden",
+          "anchor": "surface_left",
+          "facing": 1,
+          "expression": "laughing",
+          "pose": "holding_mug",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
+        },
+        {
+          "id": "guard",
+          "anchor": "surface_right",
+          "facing": -1,
+          "expression": "laughing",
+          "pose": "laughing_point",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": null,
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
+      }
+    },
+    {
+      "id": "s09",
+      "act": 3,
+      "voice": "character_guard",
+      "speaker_id": "guard",
+      "text": "He's digging straight into solid steel!",
+      "start_frame": 805,
+      "end_frame": 868,
+      "shot_type": "whip_pan",
+      "target_id": "guard",
+      "secondary_target_id": "warden",
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "warden",
+          "anchor": "surface_left",
+          "facing": 1,
+          "expression": "laughing",
+          "pose": "idle",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
+        },
+        {
+          "id": "guard",
+          "anchor": "surface_right",
+          "facing": -1,
+          "expression": "laughing",
+          "pose": "laughing_point",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": null,
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
+      }
+    },
+    {
+      "id": "s10",
+      "act": 3,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Meanwhile, Eddie crawled deeper through the dirt every night.",
+      "start_frame": 871,
+      "end_frame": 966,
+      "shot_type": "lateral_track",
+      "target_id": "inmate",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "inmate",
+          "anchor": "tunnel_left",
+          "facing": 1,
+          "expression": "focused",
+          "pose": "crawling",
+          "mouth_mood": "positive",
+          "gag_fx": "sweat_drop",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": "shovel_dig",
+      "words": [],
+      "lighting_override": "night_moon",
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      }
+    },
+    {
+      "id": "s11",
+      "act": 3,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Weeks flipped into months as the tunnel crept closer.",
+      "start_frame": 969,
+      "end_frame": 1064,
+      "shot_type": "prop_rig",
+      "target_id": "prop_rig",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [],
+      "sfx": "paper_flip",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
       },
+      "rig": {
+        "type": "time_gauge",
+        "start_month": "MAY",
+        "end_month": "JULY",
+        "temp_start": 0.25,
+        "temp_end": 0.92,
+        "show_caliper": true
+      }
+    },
+    {
+      "id": "s12",
+      "act": 3,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "He torched the vault frame until alarms screamed red hot.",
+      "start_frame": 1067,
+      "end_frame": 1172,
+      "shot_type": "medium_action",
+      "target_id": "inmate",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "inmate",
+          "anchor": "tunnel_right",
+          "facing": 1,
+          "expression": "smug",
+          "pose": "sawing",
+          "mouth_mood": "positive",
+          "gag_fx": "impact_sparks",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": "metal_saw",
+      "words": [],
+      "lighting_override": "night_moon",
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      },
+      "rig": {
+        "type": "thermal_glow",
+        "start_heat": 0.15,
+        "end_heat": 1.0
+      }
+    },
+    {
+      "id": "s13",
+      "act": 3,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "That's when the warden turned purple with pure panic.",
+      "start_frame": 1175,
+      "end_frame": 1270,
+      "shot_type": "closeup_head",
+      "target_id": "warden",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "warden",
+          "anchor": "surface_mid",
+          "facing": 1,
+          "expression": "angry",
+          "pose": "pointing",
+          "mouth_mood": "positive",
+          "gag_fx": "anger_purple",
+          "count": 1,
+          "visible": true
+        }
+      ],
       "sfx": "vine_boom",
-      "punch_word": "continent",
-      "words": [
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
+      }
+    },
+    {
+      "id": "s14",
+      "act": 4,
+      "voice": "character_boss",
+      "speaker_id": "warden",
+      "text": "Pull every guard off the gate! Protect the vault!",
+      "start_frame": 1273,
+      "end_frame": 1368,
+      "shot_type": "impact_shake",
+      "target_id": "warden",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
         {
-          "word": "Suddenly",
-          "start_frame": 615,
-          "end_frame": 629
+          "id": "warden",
+          "anchor": "surface_left",
+          "facing": 1,
+          "expression": "angry",
+          "pose": "pointing",
+          "mouth_mood": "negative",
+          "gag_fx": "anger_purple",
+          "count": 1,
+          "visible": true
         },
         {
-          "word": "my",
-          "start_frame": 629,
-          "end_frame": 634
-        },
-        {
-          "word": "Wi-Fi",
-          "start_frame": 634,
-          "end_frame": 651
-        },
-        {
-          "word": "just",
-          "start_frame": 651,
-          "end_frame": 660
-        },
-        {
-          "word": "moved",
-          "start_frame": 660,
-          "end_frame": 668
-        },
-        {
-          "word": "to",
-          "start_frame": 668,
-          "end_frame": 672
-        },
-        {
-          "word": "another",
-          "start_frame": 672,
-          "end_frame": 682
-        },
-        {
-          "word": "continent.",
-          "start_frame": 683,
-          "end_frame": 698
+          "id": "guard",
+          "anchor": "surface_right",
+          "facing": -1,
+          "expression": "panic",
+          "pose": "running",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 3,
+          "visible": true
         }
-      ]
+      ],
+      "sfx": "whoosh_fast",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
+      }
+    },
+    {
+      "id": "s15",
+      "act": 4,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "All sixty uniformed guards sprinted underground to the vault.",
+      "start_frame": 1371,
+      "end_frame": 1466,
+      "shot_type": "lateral_track",
+      "target_id": "guard",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "guard",
+          "anchor": "tunnel_left",
+          "facing": 1,
+          "expression": "panic",
+          "pose": "running",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 4,
+          "visible": true
+        }
+      ],
+      "sfx": "whoosh_fast",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      }
+    },
+    {
+      "id": "s16",
+      "act": 4,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "The warden huddled outside the vault, sweating bullets.",
+      "start_frame": 1469,
+      "end_frame": 1553,
+      "shot_type": "closeup_head",
+      "target_id": "warden",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "warden",
+          "anchor": "tunnel_right",
+          "facing": -1,
+          "expression": "panic",
+          "pose": "facepalm",
+          "mouth_mood": "positive",
+          "gag_fx": "sweat_drop",
+          "count": 1,
+          "visible": true
+        },
+        {
+          "id": "guard",
+          "anchor": "tunnel_mid",
+          "facing": 1,
+          "expression": "focused",
+          "pose": "idle",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 2,
+          "visible": true
+        }
+      ],
+      "sfx": null,
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      }
+    },
+    {
+      "id": "s17",
+      "act": 4,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Not one guard remained upstairs at the exit.",
+      "start_frame": 1556,
+      "end_frame": 1640,
+      "shot_type": "medium_action",
+      "target_id": "inmate",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "inmate",
+          "anchor": "surface_left",
+          "facing": 1,
+          "expression": "smug",
+          "pose": "smug_wink",
+          "mouth_mood": "positive",
+          "gag_fx": "eye_glint",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": "ding",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 0.0
+      }
+    },
+    {
+      "id": "s18",
+      "act": 4,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "At midnight, the tunnel suddenly went dead silent.",
+      "start_frame": 1643,
+      "end_frame": 1727,
+      "shot_type": "two_shot_connected",
+      "target_id": "guard",
+      "secondary_target_id": "warden",
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "guard",
+          "anchor": "tunnel_mid",
+          "facing": 1,
+          "expression": "shocked",
+          "pose": "peeking_binoculars",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 2,
+          "visible": true
+        },
+        {
+          "id": "warden",
+          "anchor": "tunnel_right",
+          "facing": -1,
+          "expression": "shocked",
+          "pose": "idle",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": null,
+      "words": [],
+      "lighting_override": "night_moon",
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      }
+    },
+    {
+      "id": "s19",
+      "act": 5,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Wait... why was the entire tunnel completely empty?",
+      "start_frame": 1730,
+      "end_frame": 1814,
+      "shot_type": "crane_cutaway",
+      "target_id": "world_cutaway",
+      "secondary_target_id": null,
+      "pause_before_reveal": true,
+      "actors": [
+        {
+          "id": "warden",
+          "anchor": "tunnel_right",
+          "facing": -1,
+          "expression": "shocked",
+          "pose": "idle",
+          "mouth_mood": "positive",
+          "gag_fx": "sweat_drop",
+          "count": 1,
+          "visible": true
+        },
+        {
+          "id": "guard",
+          "anchor": "tunnel_mid",
+          "facing": 1,
+          "expression": "shocked",
+          "pose": "idle",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 2,
+          "visible": true
+        }
+      ],
+      "sfx": "vine_boom",
+      "words": [],
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      },
+      "rig": {
+        "type": "cutaway_reveal",
+        "start_open": 0.0,
+        "end_open": 1.0,
+        "mode": "ground_slice"
+      }
+    },
+    {
+      "id": "s20",
+      "act": 5,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Because Eddie never wanted the gold inside the vault!",
+      "start_frame": 1817,
+      "end_frame": 1912,
+      "shot_type": "lateral_track",
+      "target_id": "inmate",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "inmate",
+          "anchor": "surface_mid",
+          "facing": 1,
+          "expression": "smug",
+          "pose": "running",
+          "mouth_mood": "positive",
+          "gag_fx": "speech_wink",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": "whoosh_fast",
+      "words": [],
+      "lighting_override": "golden",
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      }
+    },
+    {
+      "id": "s21",
+      "act": 5,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "The loud tunnel was a decoy to empty the gate.",
+      "start_frame": 1915,
+      "end_frame": 2020,
+      "shot_type": "prop_rig",
+      "target_id": "prop_rig",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [],
+      "sfx": "xray_beep",
+      "words": [],
+      "lighting_override": "golden",
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      },
+      "rig": {
+        "type": "screen_monitor",
+        "mode": "xray",
+        "cam_label": "FRONT GATE",
+        "readout_label": "INMATE 99%",
+        "silhouette": "inmate"
+      }
+    },
+    {
+      "id": "s22",
+      "act": 5,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "While sixty guards stared at steel, Eddie strolled out the front door.",
+      "start_frame": 2023,
+      "end_frame": 2149,
+      "shot_type": "medium_action",
+      "target_id": "inmate",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "inmate",
+          "anchor": "surface_gate",
+          "facing": 1,
+          "expression": "laughing",
+          "pose": "smug_wink",
+          "mouth_mood": "positive",
+          "gag_fx": "speech_wink",
+          "count": 1,
+          "visible": true
+        }
+      ],
+      "sfx": "cash_rustle",
+      "words": [],
+      "lighting_override": "golden",
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      }
+    },
+    {
+      "id": "s23",
+      "act": 5,
+      "voice": "narrator",
+      "speaker_id": null,
+      "text": "Leaving the warden one loud surprise inside the tunnel.",
+      "start_frame": 2152,
+      "end_frame": 2247,
+      "shot_type": "impact_shake",
+      "target_id": "warden",
+      "secondary_target_id": null,
+      "pause_before_reveal": false,
+      "actors": [
+        {
+          "id": "warden",
+          "anchor": "tunnel_right",
+          "facing": -1,
+          "expression": "panic",
+          "pose": "facepalm",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 1,
+          "visible": true
+        },
+        {
+          "id": "guard",
+          "anchor": "tunnel_left",
+          "facing": 1,
+          "expression": "panic",
+          "pose": "idle",
+          "mouth_mood": "positive",
+          "gag_fx": "none",
+          "count": 2,
+          "visible": true
+        }
+      ],
+      "sfx": "explosion_big",
+      "words": [],
+      "lighting_override": "golden",
+      "world_fx": {
+        "train_move": false,
+        "buckle_wave": 0.0,
+        "cutaway_alpha": 1.0
+      },
+      "rig": {
+        "type": "explosion_climax",
+        "anchor": [
+          0.1,
+          -3.1,
+          -0.4
+        ],
+        "intensity": 1.25
+      }
     }
   ],
   "metadata": {
-    "youtube_title": "The 4:59 PM 'Quick Sync' Trap #Shorts",
-    "youtube_description": "Never trust a five-minute meeting on a Friday.\n\n#Shorts #Comedy #OfficeHumor #AnimatedShorts",
+    "youtube_title": "Why This Prisoner Dug Straight Toward the Vault #Shorts",
+    "youtube_description": "He dug toward the vault for six months on purpose. Watch the ending.\n\n#Shorts #AnimatedStories #PlotTwist #Heist",
     "youtube_tags": [
       "shorts",
-      "animated comedy",
-      "office humor",
-      "relatable"
+      "animated story",
+      "plot twist",
+      "prison escape",
+      "genius loophole"
     ],
-    "instagram_caption": "It is NEVER five minutes. Tag the coworker who does this.\n\n#reels #animatedcomedy #officehumor #funnyshorts #relatable"
+    "instagram_caption": "He dug in the WRONG direction on purpose. Watch till the end.\n\n#reels #animatedshorts #plottwist #storytime #genius"
   }
 }
