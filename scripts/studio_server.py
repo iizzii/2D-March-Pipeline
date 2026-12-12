@@ -685,16 +685,22 @@ class StudioHandler(BaseHTTPRequestHandler):
                     self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
                     self.send_header("Content-Length", str(length))
                     self.end_headers()
-                    with target.open("rb") as f:
-                        f.seek(start)
-                        self.wfile.write(f.read(length))
+                    try:
+                        with target.open("rb") as f:
+                            f.seek(start)
+                            self.wfile.write(f.read(length))
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass
                     return
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(size))
             self.end_headers()
-            self.wfile.write(target.read_bytes())
+            try:
+                self.wfile.write(target.read_bytes())
+            except (BrokenPipeError, ConnectionResetError):
+                pass
             return
 
         self.send_error(HTTPStatus.NOT_FOUND)

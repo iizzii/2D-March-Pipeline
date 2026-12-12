@@ -1,10 +1,7 @@
-// Subject-Locked Dynamic Camera Director (Ultra-Smooth Ricks Clips Cinematography).
-// Uses a real-time Scene Anchor Registry (x, y, z, height) for every active actor and focal prop:
-//   - Smootherstep easing on cranes & whip-pans (zero sudden initial velocity jerks)
-//   - World-aware crane_cutaway (surface-to-underground on cutaway worlds; aerial bridge reveal on outdoor worlds)
-//   - Constant silky actor travel across full shot duration (zero abrupt mid-shot stops)
-//   - lateral_track follows moving character at 42% screen X OR tracks moving train smoothly
-//   - Zero frozen cameras: EVERY shot has continuous smooth motion from frame 0 to last frame
+// Subject-Locked Dynamic Camera Director (9:16 Portrait-Calibrated Cinematography).
+// Uses a real-time Scene Anchor Registry (x, y, z, height, squadCount) for every active actor and focal prop:
+//   - Calibrated 9:16 distances so heads, top hats, props, two-shots & squads NEVER clip left/right/top/bottom
+//   - Zero frozen cameras: every shot has continuous smooth motion (push, pull, pan, or track)
 //   - Strict speaker-only lip-sync: ZERO mouth movement when voice === "narrator"
 import type { ActorShotState, Episode, Shot } from "../schema/episode.schema";
 import type { MouthState } from "./characters/toon";
@@ -20,6 +17,7 @@ export type EntityAnchor = {
   z: number;
   height: number;
   vx: number;
+  squadCount: number;
 };
 
 export type SceneAnchorRegistry = Record<string, EntityAnchor>;
@@ -28,7 +26,6 @@ const ASPECT = 9 / 16;
 
 export const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
-/** C2-continuous smootherstep (zero velocity & zero acceleration at endpoints -> ultra-silky motion) */
 export const smoother = (u: number) => {
   const x = clamp01(u);
   return x * x * x * (x * (6 * x - 15) + 10);
@@ -48,8 +45,7 @@ const dolly = (pos: V3, look: V3, k: number, fov: number, roll = 0): Cam => ({
   roll,
 });
 
-/** 7-frame decaying sinusoidal impact trauma offset triggered ONLY on explicit impact frames */
-const impactOffset = (f: number, kickStart: number | null, strength = 1.15) => {
+const impactOffset = (f: number, kickStart: number | null, strength = 1.1) => {
   if (kickStart === null) return 0;
   const n = f - kickStart;
   if (n < 0 || n >= 7) return 0;
@@ -66,10 +62,6 @@ export function resolveWorldAnchor(
   return worldAnchors[ref] ?? fallback;
 }
 
-/**
- * Compute real-time moving world position for an actor across shotProgress (0..1).
- * Uses continuous smooth travel across the ENTIRE shot so crawling/running NEVER hits a hard mid-shot stop!
- */
 export function computeActorLivePos(
   actor: ActorShotState,
   worldAnchors: Record<string, V3>,
@@ -81,19 +73,17 @@ export function computeActorLivePos(
   let height = 1.72;
 
   if (actor.pose === "crawling") {
-    travel = dir * 1.45; // Steady prone tunnel crawl across 1.45m over the shot
+    travel = dir * 1.45;
     height = 0.72;
   } else if (actor.pose === "running") {
-    travel = dir * 2.1; // Steady sprint across 2.1m over the shot
+    travel = dir * 2.1;
     height = 1.68;
   }
 
   const u = clamp01(shotProgress);
-  const dx = travel * u;
-  return { pos: [base[0] + dx, base[1], base[2]], vx: travel, height };
+  return { pos: [base[0] + travel * u, base[1], base[2]], vx: travel, height };
 }
 
-/** Build the real-time Scene Anchor Registry for the current frame */
 export function buildAnchorRegistry(
   shot: Shot,
   worldAnchors: Record<string, V3>,
@@ -102,7 +92,7 @@ export function buildAnchorRegistry(
   const reg: SceneAnchorRegistry = {};
 
   for (const [key, pos] of Object.entries(worldAnchors)) {
-    reg[key] = { id: key, x: pos[0], y: pos[1], z: pos[2], height: 1.72, vx: 0 };
+    reg[key] = { id: key, x: pos[0], y: pos[1], z: pos[2], height: 1.72, vx: 0, squadCount: 1 };
   }
 
   for (const a of shot.actors) {
@@ -115,11 +105,12 @@ export function buildAnchorRegistry(
       z: live.pos[2],
       height: live.height,
       vx: live.vx,
+      squadCount: Math.max(1, Math.min(5, a.count ?? 1)),
     };
   }
 
   const cut = worldAnchors.cutaway_center ?? worldAnchors.bridge_mid ?? worldAnchors.surface_mid ?? [0, 0, 0];
-  reg.world_cutaway = { id: "world_cutaway", x: cut[0], y: cut[1], z: cut[2], height: 4.5, vx: 0 };
+  reg.world_cutaway = { id: "world_cutaway", x: cut[0], y: cut[1], z: cut[2], height: 4.5, vx: 0, squadCount: 1 };
 
   return reg;
 }
@@ -138,10 +129,13 @@ function lookupEntity(
   reg: SceneAnchorRegistry,
   shot: Shot
 ): EntityAnchor {
-  if (id && reg[id]) return reg[id];
+  // Always prefer real visible actor when target_id is invalid or missing
+  if (id && reg[id]) {
+    if (id !== "prop_rig" || !shot.actors.length) return reg[id];
+  }
   const firstVis = shot.actors.find((a) => a.visible);
   if (firstVis && reg[firstVis.id]) return reg[firstVis.id];
-  return reg.world_cutaway ?? Object.values(reg)[0] ?? { id: "origin", x: 0, y: 0, z: 0, height: 1.72, vx: 0 };
+  return reg.world_cutaway ?? Object.values(reg)[0] ?? { id: "origin", x: 0, y: 0, z: 0, height: 1.72, vx: 0, squadCount: 1 };
 }
 
 export function evaluateCamera(
@@ -162,11 +156,7 @@ export function evaluateCamera(
   const secondary = shot.secondary_target_id
     ? lookupEntity(shot.secondary_target_id, registry, shot)
     : shot.actors.length >= 2
-      ? lookupEntity(
-          shot.actors.find((a) => a.visible && a.id !== primary.id)?.id,
-          registry,
-          shot
-        )
+      ? lookupEntity(shot.actors.find((a) => a.visible && a.id !== primary.id)?.id, registry, shot)
       : null;
 
   let pos: V3;
@@ -174,153 +164,150 @@ export function evaluateCamera(
   let fov = 38;
   let roll = 0;
   let cInf = 8;
-  let pushRate = 0.0022;
+  let pushRate = 0.0018;
   let focusPos: V3 = [primary.x, primary.y + primary.height * 0.72, primary.z];
+
+  const squadExtra = Math.max(0, primary.squadCount - 1);
 
   switch (shot.shot_type) {
     case "closeup_head": {
-      // Head + upper shoulders centered cleanly at ~44% from top (headroom for top hats + clear lower captions)
-      const headCenterY = primary.y + Math.max(0.65, primary.height * 0.80);
-      const dist = 2.68;
-      fov = 35;
+      // Generous 9:16 headroom (handles tall top_hat + ear steam) & zero side clipping
+      const headCenterY = primary.y + Math.max(0.65, primary.height * 0.76);
+      const dist = 3.22 + squadExtra * 0.85;
+      fov = 36;
       const halfH = dist * Math.tan((fov * Math.PI) / 360);
-      const lookY = headCenterY - halfH * 0.10;
-      const subtleArcX = lerp(-0.08, 0.10, s);
-      pos = [primary.x + 0.12 + subtleArcX, lookY + 0.08, primary.z + dist];
+      const lookY = headCenterY - halfH * 0.11;
+      const orbitX = lerp(-0.10, 0.10, s);
+      pos = [primary.x + orbitX, lookY + 0.06, primary.z + dist];
       look = [primary.x, lookY, primary.z];
-      cInf = 11;
-      pushRate = 0.0024;
+      cInf = 9;
+      pushRate = 0.0018;
       focusPos = [primary.x, headCenterY, primary.z];
       break;
     }
 
     case "medium_action": {
-      // Full body + hands/prop cleanly framed with subtle silky push-in
-      const torsoY = primary.y + Math.max(0.55, primary.height * 0.58);
-      const dist = 3.92;
+      // Full upper & lower body + props (shovel/saw/binoculars) centered above caption safe zone
+      const torsoY = primary.y + Math.max(0.55, primary.height * 0.56);
+      const dist = 4.35 + squadExtra * 0.95;
       fov = 38;
       const halfH = dist * Math.tan((fov * Math.PI) / 360);
-      const lookY = torsoY - halfH * 0.07;
-      const subtleArcX = lerp(-0.14, 0.14, s);
-      pos = [primary.x + 0.16 + subtleArcX, lookY + 0.18, primary.z + dist];
+      const lookY = torsoY - halfH * 0.09;
+      const orbitX = lerp(-0.14, 0.14, s);
+      pos = [primary.x + orbitX, lookY + 0.16, primary.z + dist];
       look = [primary.x, lookY, primary.z];
-      cInf = 6;
-      pushRate = 0.0021;
+      cInf = 5;
+      pushRate = 0.0018;
       focusPos = [primary.x, torsoY, primary.z];
       break;
     }
 
     case "two_shot_connected": {
-      // Mathematically fits BOTH characters cleanly inside 80% of 9:16 portrait width
+      // Automatically fits BOTH subjects + any squad cleanly inside 76% of 9:16 portrait width
       const a = primary;
       const b = secondary ?? primary;
       const midX = (a.x + b.x) * 0.5;
-      const midY = (a.y + b.y) * 0.5 + Math.max(a.height, b.height) * 0.56;
+      const midY = (a.y + b.y) * 0.5 + Math.max(a.height, b.height) * 0.54;
       const midZ = (a.z + b.z) * 0.5;
       const spreadX = Math.abs(a.x - b.x);
+      const maxSquad = Math.max(a.squadCount, b.squadCount);
       fov = 40;
-      const halfNeed = spreadX * 0.5 + 0.82;
-      const dist = Math.max(4.4, Math.min(9.8, halfNeed / (0.80 * Math.tan((fov * Math.PI) / 360) * ASPECT)));
+      const halfNeed = spreadX * 0.5 + 0.92 + Math.max(0, maxSquad - 1) * 0.45;
+      const dist = Math.max(4.8, Math.min(13.5, halfNeed / (0.76 * Math.tan((fov * Math.PI) / 360) * ASPECT)));
       const halfH = dist * Math.tan((fov * Math.PI) / 360);
-      const lookY = midY - halfH * 0.06;
-      const subtleSlide = lerp(-0.16, 0.16, s);
-      pos = [midX + subtleSlide, lookY + 0.22, midZ + dist];
+      const lookY = midY - halfH * 0.09;
+      const subtleSlide = lerp(-0.18, 0.18, s);
+      pos = [midX + subtleSlide, lookY + 0.20, midZ + dist];
       look = [midX, lookY, midZ];
-      cInf = 3.5;
-      pushRate = 0.0020;
+      cInf = 3.0;
+      pushRate = 0.0016;
       focusPos = [midX, midY, midZ];
       break;
     }
 
     case "lateral_track": {
-      // Follows crawling/running actor at exact velocity (locked at 42% screen X), OR tracks moving train!
       const isTrainTrack = !!shot.world_fx?.train_move && primary.vx === 0;
       if (isTrainTrack) {
         const trainX = lerp(-4.5, 4.5, s);
         const centerY = primary.y + 1.15;
         fov = 41;
-        pos = [trainX * 0.55, centerY + 1.35, primary.z + 7.2];
+        pos = [trainX * 0.55, centerY + 1.35, primary.z + 7.6];
         look = [trainX * 0.72, centerY, primary.z];
-        cInf = 2.5;
-        pushRate = 0.0012;
+        cInf = 2.0;
+        pushRate = 0.0010;
         focusPos = look;
       } else {
-        const dist = primary.height < 1.0 ? 3.35 : 4.35;
+        const dist = (primary.height < 1.0 ? 3.55 : 4.55) + squadExtra * 0.85;
         fov = 38;
         const halfW = dist * Math.tan((fov * Math.PI) / 360) * ASPECT;
         const dirSign = primary.vx !== 0 ? Math.sign(primary.vx) : 1;
-        const leadX = dirSign * halfW * 0.16;
-        const driftX = primary.vx === 0 ? lerp(-0.65, 0.65, s) : 0;
-        const centerY = primary.y + Math.max(0.42, primary.height * 0.56);
-        pos = [primary.x + leadX + driftX, centerY + 0.22, primary.z + dist];
+        const leadX = primary.vx !== 0 ? dirSign * halfW * 0.14 : 0;
+        const driftX = primary.vx === 0 ? lerp(-0.35, 0.35, s) : 0;
+        const centerY = primary.y + Math.max(0.42, primary.height * 0.54);
+        pos = [primary.x + leadX + driftX, centerY + 0.18, primary.z + dist];
         look = [primary.x + leadX + driftX, centerY, primary.z];
-        cInf = 5;
-        pushRate = 0.0014;
+        cInf = 4.5;
+        pushRate = 0.0012;
         focusPos = [primary.x, centerY, primary.z];
       }
       break;
     }
 
     case "crane_cutaway": {
-      // Silky smootherstep crane arc — world-aware!
-      // On cutaway worlds (underground_cutaway), sweeps smoothly from surface into full split-level cross-section.
-      // On outdoor worlds (canyon_bridge, battlefield_outpost, etc.), sweeps upward into an aerial vista!
       const hasCutaway = !!worldAnchors.cutaway_center;
       const surf = worldAnchors.surface_mid ?? worldAnchors.bridge_mid ?? [primary.x, primary.y, primary.z];
       fov = 43;
       if (hasCutaway) {
         const cut = worldAnchors.cutaway_center;
-        const startPos: V3 = [surf[0], surf[1] + 1.35, surf[2] + 6.2];
-        const endPos: V3 = [cut[0], cut[1] + 0.35, cut[2] + 11.2];
+        const startPos: V3 = [surf[0], surf[1] + 1.35, surf[2] + 6.4];
+        const endPos: V3 = [cut[0], cut[1] + 0.35, cut[2] + 11.4];
         const startLook: V3 = [surf[0], surf[1] + 0.85, surf[2] - 0.4];
         const endLook: V3 = [cut[0], cut[1] + 0.1, cut[2] - 0.5];
         pos = lerp3(startPos, endPos, s);
         look = lerp3(startLook, endLook, s);
       } else {
-        const startPos: V3 = [surf[0] - 0.6, surf[1] + 1.55, surf[2] + 5.6];
-        const endPos: V3 = [surf[0] + 1.1, surf[1] + 3.65, surf[2] + 11.4];
+        const startPos: V3 = [surf[0] - 0.5, surf[1] + 1.55, surf[2] + 6.0];
+        const endPos: V3 = [surf[0] + 0.9, surf[1] + 3.4, surf[2] + 11.2];
         const startLook: V3 = [surf[0], surf[1] + 0.95, surf[2]];
         const endLook: V3 = [surf[0], surf[1] + 0.55, surf[2] - 0.4];
         pos = lerp3(startPos, endPos, s);
         look = lerp3(startLook, endLook, s);
       }
       cInf = 0;
-      pushRate = 0.0; // Crane itself provides full smooth motion from frame 0 to last frame
+      pushRate = 0.0;
       focusPos = look;
       break;
     }
 
     case "whip_pan": {
-      // Silky 14-frame smootherstep pan connecting two characters in the same scene (zero jarring snap!)
       const fromRef = shot.secondary_target_id ?? prevShot?.target_id;
-      const fromEnt = fromRef && registry[fromRef] ? registry[fromRef] : { ...primary, x: primary.x - 1.8 };
+      const fromEnt = fromRef && registry[fromRef] ? registry[fromRef] : { ...primary, x: primary.x - 1.6, squadCount: 1 };
       const panU = smoother(clamp01(localF / 14));
-      const dist = 3.25;
-      fov = 37;
-      const fromY = fromEnt.y + fromEnt.height * 0.68;
-      const toY = primary.y + primary.height * 0.68;
+      const dist = 3.85 + squadExtra * 0.95;
+      fov = 38;
+      const fromY = fromEnt.y + fromEnt.height * 0.62;
+      const toY = primary.y + primary.height * 0.62;
       const curX = lerp(fromEnt.x, primary.x, panU);
       const curY = lerp(fromY, toY, panU);
       const curZ = lerp(fromEnt.z, primary.z, panU);
-      pos = [curX + 0.14, curY + 0.1, curZ + dist];
+      pos = [curX + 0.10, curY + 0.10, curZ + dist];
       look = [curX, curY, curZ];
-      // Gentle bell-curve motion roll peaking mid-pan and settling to 0
-      roll = Math.sin(Math.PI * panU) * (primary.x >= fromEnt.x ? -0.04 : 0.04);
-      cInf = 8;
-      pushRate = 0.0022;
+      roll = Math.sin(Math.PI * panU) * (primary.x >= fromEnt.x ? -0.035 : 0.035);
+      cInf = 6;
+      pushRate = 0.0018;
       focusPos = [curX, curY, curZ];
       break;
     }
 
     case "impact_shake": {
-      const targetY = primary.y + Math.max(0.55, primary.height * 0.66);
-      const dist = 3.15;
-      fov = 37;
-      pos = [primary.x - 0.12, targetY + 0.14, primary.z + dist];
+      const targetY = primary.y + Math.max(0.55, primary.height * 0.62);
+      const dist = 3.75 + squadExtra * 0.9;
+      fov = 38;
+      pos = [primary.x - 0.10, targetY + 0.12, primary.z + dist];
       look = [primary.x, targetY, primary.z];
-      roll = 0.025;
-      cInf = 6;
-      pushRate = 0.0024;
+      roll = 0.022;
+      cInf = 5;
+      pushRate = 0.0018;
       focusPos = [primary.x, targetY, primary.z];
       break;
     }
@@ -328,22 +315,22 @@ export function evaluateCamera(
     case "prop_rig": {
       const bg = worldAnchors.surface_mid ?? worldAnchors.bridge_mid ?? [primary.x, primary.y, primary.z];
       fov = 40;
-      pos = [bg[0] + lerp(-0.28, 0.28, s), bg[1] + 1.65, bg[2] + 5.8];
+      pos = [bg[0] + lerp(-0.24, 0.24, s), bg[1] + 1.65, bg[2] + 5.8];
       look = [bg[0], bg[1] + 1.35, bg[2] - 1.2];
       cInf = 11;
-      pushRate = 0.0018;
+      pushRate = 0.0016;
       focusPos = look;
       break;
     }
 
     case "bullet_cam": {
-      const centerY = primary.y + primary.height * 0.68;
-      fov = 37;
-      pos = [primary.x - 0.4, centerY + 0.1, primary.z + 3.4];
-      look = [primary.x + 0.2, centerY, primary.z];
-      roll = -0.032;
-      cInf = 11;
-      pushRate = 0.003;
+      const centerY = primary.y + primary.height * 0.65;
+      fov = 38;
+      pos = [primary.x - 0.35, centerY + 0.1, primary.z + 3.8];
+      look = [primary.x + 0.15, centerY, primary.z];
+      roll = -0.028;
+      cInf = 9;
+      pushRate = 0.0022;
       focusPos = [primary.x, centerY, primary.z];
       break;
     }
@@ -359,17 +346,17 @@ export function evaluateCamera(
     kickStart = shot.start_frame;
   }
 
-  const kick = impactOffset(f, kickStart, shot.rig?.type === "explosion_climax" ? 1.65 : 1.05);
+  const kick = impactOffset(f, kickStart, shot.rig?.type === "explosion_climax" ? 1.55 : 0.95);
   if (kick !== 0) {
     const dx = cam.look[0] - cam.pos[0];
     const dy = cam.look[1] - cam.pos[1];
     const dz = cam.look[2] - cam.pos[2];
     const L = Math.hypot(dx, dy, dz);
     const h = Math.hypot(dx, dz) || 1;
-    const m = (3.4 / 640) * Math.tan((cam.fov * Math.PI) / 360) * L * kick;
+    const m = (3.2 / 640) * Math.tan((cam.fov * Math.PI) / 360) * L * kick;
     cam = {
       ...cam,
-      look: [cam.look[0] - (dz / h) * m, cam.look[1] + 0.6 * m, cam.look[2] + (dx / h) * m],
+      look: [cam.look[0] - (dz / h) * m, cam.look[1] + 0.55 * m, cam.look[2] + (dx / h) * m],
       roll: cam.roll + kick * 0.005,
     };
   }

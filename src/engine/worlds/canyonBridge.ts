@@ -45,8 +45,8 @@ export function buildCanyonBridge(root: THREE.Object3D, _config: WorldConfig): B
   for (let rx = -14; rx <= 14; rx += 0.65) {
     staticBatch.add(boxGeo(V(rx - 0.12, -0.05, -1.35), V(rx + 0.12, 0.06, 1.35)), timberM);
   }
-  // Bridge safety railings
-  for (const rz of [-1.72, 1.72]) {
+  // Back safety railing only (front z=+1.72 omitted so camera sight-lines to characters are 100% unobstructed)
+  for (const rz of [-1.72]) {
     staticBatch.add(boxGeo(V(-11.5, 0.9, rz - 0.05), V(11.5, 1.0, rz + 0.05)), timberM);
     for (let rx = -11; rx <= 11; rx += 2.2) {
       staticBatch.add(boxGeo(V(rx - 0.06, -0.05, rz - 0.06), V(rx + 0.06, 1.0, rz + 0.06)), timberM);
@@ -93,12 +93,12 @@ export function buildCanyonBridge(root: THREE.Object3D, _config: WorldConfig): B
   staticBatch.build(root, true, true);
 
   const anchors: Record<string, V3> = {
-    surface_left: [-2.1, 0.05, 0.2],
+    surface_left: [-1.05, 0.05, 0.2],
     surface_mid: [0.0, 0.05, 0.2],
-    surface_right: [2.1, 0.05, 0.2],
-    bridge_mid: [0.0, 0.05, 0.0],
-    cliff_left: [-12.0, 0.05, 0.5],
-    cliff_right: [12.0, 0.05, 0.5],
+    surface_right: [1.05, 0.05, 0.2],
+    bridge_mid: [0.0, 0.05, 0.2],
+    cliff_left: [-8.8, 0.05, 0.35],
+    cliff_right: [8.8, 0.05, 0.35],
   };
 
   return {

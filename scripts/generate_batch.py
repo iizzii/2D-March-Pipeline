@@ -290,6 +290,8 @@ class GeneratedShot(BaseModel):
                 v = data.get(k)
                 if isinstance(v, str) and v.strip().lower() in ("null", "none", ""):
                     data[k] = None
+            if not data.get("target_id") or (isinstance(data.get("target_id"), str) and data["target_id"].strip().lower() in ("null", "none", "")):
+                data["target_id"] = "world_cutaway"
             if data.get("sfx") is not None and data.get("sfx") not in VALID_SFX:
                 data["sfx"] = None
             if data.get("lighting_override") is not None and data.get("lighting_override") not in VALID_LIGHTS:
@@ -384,20 +386,33 @@ class GeneratedEpisode(BaseModel):
                     if not shot.speaker_id:
                         shot.voice = "narrator"
 
-            # Prop rig camera consistency
-            if shot.rig and shot.rig.type in ("newspaper", "screen_monitor", "time_gauge"):
+            # Prop rig camera consistency: NEVER use shot_type="prop_rig" unless a card rig exists!
+            is_card_rig = bool(shot.rig and shot.rig.type in ("newspaper", "screen_monitor", "time_gauge"))
+            if is_card_rig:
                 shot.shot_type = "prop_rig"
                 shot.target_id = "prop_rig"
-            elif shot.rig and shot.rig.type == "bullet_time":
-                shot.shot_type = "bullet_cam"
-            elif shot.rig and shot.rig.type == "cutaway_reveal":
-                shot.shot_type = "crane_cutaway"
-                shot.target_id = "world_cutaway"
+            else:
+                if shot.shot_type == "prop_rig":
+                    shot.shot_type = "medium_action" if shot.actors else "crane_cutaway"
+                if shot.rig and shot.rig.type == "bullet_time":
+                    shot.shot_type = "bullet_cam"
+                elif shot.rig and shot.rig.type == "cutaway_reveal":
+                    shot.shot_type = "crane_cutaway"
+                    shot.target_id = "world_cutaway"
+
+            # Prevent character cameras from ever shooting an empty set (no actors)
+            if not shot.actors and shot.shot_type in ("closeup_head", "medium_action", "two_shot_connected", "lateral_track", "whip_pan", "impact_shake"):
+                if not (shot.rig and shot.rig.type == "explosion_climax"):
+                    hero_id = self.cast[0].id
+                    shot.actors = [ActorShotStateModel(id=hero_id, anchor=default_anchor, facing=1, expression="focused", pose="idle")]
+                    shot.target_id = hero_id
 
             # Validate target_id exists in actors or anchors
             actor_ids = {a.id for a in shot.actors if a.visible}
             if shot.target_id not in actor_ids and shot.target_id not in valid_anchors and shot.target_id not in ("prop_rig", "world_cutaway"):
                 shot.target_id = next(iter(actor_ids), "world_cutaway")
+            if shot.target_id == "world_cutaway" and actor_ids and shot.shot_type in ("closeup_head", "medium_action", "whip_pan"):
+                shot.target_id = next(iter(actor_ids))
 
             # Camera-Motion Diversity Rule: ban consecutive same shot_type on same target_id
             if prev_type is not None and shot.shot_type == prev_type and shot.target_id == prev_target and shot.shot_type not in ("prop_rig", "crane_cutaway"):
