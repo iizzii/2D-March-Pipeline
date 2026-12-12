@@ -481,7 +481,7 @@ def clean_rig_dict(rig: Optional[RigTriggerModel]) -> Optional[dict]:
     return None
 
 
-def load_recent_history(limit: int = 100) -> list[dict]:
+def load_recent_history(limit: int = 35) -> list[dict]:
     if not HISTORY_PATH.exists():
         return []
     data = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
@@ -489,10 +489,11 @@ def load_recent_history(limit: int = 100) -> list[dict]:
 
 
 def build_system_prompt(world: WorldName, pillar: PillarType, theme: str, history: list[dict], batch_premises: list[str]) -> str:
-    banned_lines = [
-        f"- {h.get('title', '')}: {h.get('premise_summary', '')} (twist: {h.get('punchline_summary', '')})"
-        for h in history[-40:]
-    ]
+    # Compact one-liners (latest 35 only) keep prompt under Groq's 8,000 TPM limit
+    banned_lines = []
+    for h in history[-35:]:
+        prem_words = " ".join(str(h.get("premise_summary", "")).split()[:8])
+        banned_lines.append(f"- {h.get('title', '')} — {prem_words}")
     banned_lines.extend(f"- {p}" for p in batch_premises)
     banned_block = "\n".join(banned_lines) if banned_lines else "- (None yet)"
     anchors = ", ".join(WORLD_ANCHORS[world])
@@ -528,7 +529,7 @@ BANNED PREVIOUS PREMISES (NEVER REPEAT):
 
 
 def build_json_schema_instructions() -> str:
-    return """RETURN STRICT RAW JSON MATCHING THIS EXACT STRUCTURE (no markdown fences, no commentary):
+    return """RETURN COMPACT MINIFIED RAW JSON (no pretty-printing whitespace, no markdown fences, no commentary) MATCHING THIS EXACT STRUCTURE:
 {
   "title": "Short punchy title",
   "premise_summary": "1-sentence summary",
@@ -568,53 +569,30 @@ RIG EXAMPLES (optional per shot):
 - {"type":"bullet_time","projectile":"shell|bolt|coin|crate"}"""
 
 
-def gemini_model_chain() -> list[str]:
-    primary = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
-    chain = [primary, "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"]
-    return list(dict.fromkeys(chain))
-
-
-def generate_one_gemini(
-    client,
-    model_name: str,
+def generate_one_episode(
     world: WorldName,
     pillar: PillarType,
     theme: str,
     history: list[dict],
     batch_premises: list[str],
+    force_provider: str = "",
 ) -> GeneratedEpisode:
-    from google.genai import types
-    import time
+    import llm_router
 
     sys_prompt = build_system_prompt(world, pillar, theme, history, batch_premises) + "\n\n" + build_json_schema_instructions()
-    models = list(dict.fromkeys([model_name, *gemini_model_chain()]))
-    last_err: Optional[Exception] = None
-    extra_hint = ""
-    for attempt in range(1, 6):
-        cur_model = models[(attempt - 1) % len(models)]
-        try:
-            resp = client.models.generate_content(
-                model=cur_model,
-                contents=(
-                    f"Generate 1 original 24-shot viral 5-Act paradox story in world='{world}' for pillar='{pillar}'. "
-                    "Target 165-190 total words across 22-26 shots. Return ONLY valid JSON." + extra_hint
-                ),
-                config=types.GenerateContentConfig(
-                    system_instruction=sys_prompt,
-                    response_mime_type="application/json",
-                    temperature=0.85,
-                ),
-            )
-            return GeneratedEpisode.model_validate_json(resp.text)
-        except Exception as exc:
-            last_err = exc
-            err_s = str(exc)
-            if any(code in err_s for code in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "404")):
-                time.sleep(1.5)
-            else:
-                extra_hint = f"\nFix previous validation error: {exc}"
-            print(f"  [retry {attempt}/5 model={cur_model}] Gemini error: {exc}", file=sys.stderr)
-    raise RuntimeError(f"Failed to generate valid episode for {world} after 5 attempts: {last_err}")
+    user_prompt = (
+        f"Generate 1 original 24-shot viral 5-Act paradox story in world='{world}' for pillar='{pillar}'. "
+        "Target 165-185 total words across 24 shots. Return ONLY valid JSON."
+    )
+    validated, _meta = llm_router.generate_validated_json(
+        system_prompt=sys_prompt,
+        user_prompt=user_prompt,
+        model_cls=GeneratedEpisode,
+        force_provider=force_provider,
+        temperature=0.82,
+        max_tokens=8192,
+    )
+    return validated
 
 
 def make_mock_underground() -> GeneratedEpisode:
@@ -1115,31 +1093,33 @@ def build_episode_json(gen: GeneratedEpisode, ep_id: str) -> dict:
 
 
 def main() -> None:
-    load_dotenv(ROOT / ".env")
-    parser = argparse.ArgumentParser(description="Generate viral 5-Act Paradox Shorts scripts with Pydantic guardrails.")
+    load_dotenv(ROOT / ".env", override=True)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import llm_router
+
+    parser = argparse.ArgumentParser(description="Generate viral 5-Act Paradox Shorts scripts via multi-provider LLM router.")
     parser.add_argument("--count", type=int, default=7, help="Number of episodes to generate (default: 7)")
     parser.add_argument("--out-dir", type=str, default="", help="Output directory (default: tmp/batch_YYYYMMDD)")
     parser.add_argument("--worlds", nargs="*", default=[], help="Optional explicit world list override")
-    parser.add_argument("--mock", action="store_true", help="Generate offline validated episodes without calling Gemini API")
+    parser.add_argument("--provider", type=str, default="", help="Force a single LLM provider (openrouter|groq|mistral|nvidia|deepseek|gemini|ollama)")
+    parser.add_argument("--test-providers", action="store_true", help="Ping all configured LLM providers and exit")
+    parser.add_argument("--dry-run", action="store_true", help="Write test JSONs to tmp/test_batch/ without touching state/")
+    parser.add_argument("--mock", action="store_true", help="Generate offline validated episodes without calling any LLM API")
     args = parser.parse_args()
 
+    if args.test_providers:
+        sys.exit(llm_router.test_providers())
+
     today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y%m%d")
-    out_dir = Path(args.out_dir) if args.out_dir else ROOT / "tmp" / f"batch_{today_ist}"
+    if args.dry_run and not args.out_dir:
+        out_dir = ROOT / "tmp" / "test_batch"
+    else:
+        out_dir = Path(args.out_dir) if args.out_dir else ROOT / "tmp" / f"batch_{today_ist}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    history = load_recent_history(limit=100)
+    history = load_recent_history(limit=35)
     rot_offset = len(history) % len(WEEKLY_ROTATION)
-
-    client = None
-    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-    if not args.mock:
-        api_key = os.getenv("GEMINI_API_KEY", "").strip()
-        if not api_key:
-            print("ERROR: GEMINI_API_KEY is missing in .env (pass --mock for offline validated generation)", file=sys.stderr)
-            sys.exit(1)
-        from google import genai
-
-        client = genai.Client(api_key=api_key)
+    llm_router.reset_batch_state()
 
     manifest_items = []
     batch_premises: list[str] = []
@@ -1158,9 +1138,9 @@ def main() -> None:
         if args.mock:
             gen = make_mock_canyon_bridge() if world == "canyon_bridge" else make_mock_underground()
         else:
-            gen = generate_one_gemini(client, model_name, world, pillar, theme, history, batch_premises)
+            gen = generate_one_episode(world, pillar, theme, history, batch_premises, force_provider=args.provider)
 
-        batch_premises.append(f"{gen.title}: {gen.premise_summary} (twist: {gen.punchline_summary})")
+        batch_premises.append(f"{gen.title} ({world}/{pillar}) — {' '.join(gen.premise_summary.split()[:8])}")
         ep_dict = build_episode_json(gen, ep_id)
         history_meta = ep_dict.pop("_history_meta")
 

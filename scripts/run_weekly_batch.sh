@@ -70,8 +70,8 @@ if [ -n "$ENV_FILE" ]; then
   set +a
 fi
 
-if [ -z "${GEMINI_API_KEY:-}" ] || [ "${GEMINI_API_KEY}" = "your_gemini_api_key_here" ]; then
-  echo "ERROR: GEMINI_API_KEY is not configured in .env, ~/.fiblets/.env, or environment."
+if [ -z "${OPENROUTER_API_KEY:-}${GROQ_API_KEY:-}${MISTRAL_API_KEY:-}${NVIDIA_API_KEY:-}${DEEPSEEK_API_KEY:-}${GEMINI_API_KEY:-}${OLLAMA_MODEL:-}" ]; then
+  echo "ERROR: No LLM API key configured in .env, ~/.fiblets/.env, or environment (add OPENROUTER_API_KEY, GROQ_API_KEY, GEMINI_API_KEY, etc.)."
   exit 1
 fi
 

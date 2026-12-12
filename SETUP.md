@@ -133,3 +133,19 @@ Whenever you want to render remotely from GitHub (or another computer/phone):
 1. Double-click **`Start_Fiblets_Runner.command`** on your Mac.
 2. Open **GitHub → `iizzii/fiblets` → Actions → Render Batch on Mac (Self-Hosted) → Run workflow** (`count`: `1` or `7`, `upload_release`: `true` or `false`).
 3. Because `--ephemeral` is set, the runner exits cleanly after completing the job (or press `Ctrl+C` to stop it).
+
+---
+
+## Multi-Provider LLM Keys (Failover Chain)
+
+`scripts/generate_batch.py` automatically fails over across free/low-cost providers (`OpenRouter → Groq → Mistral → NVIDIA NIM → DeepSeek → Gemini → Ollama`) so a single `429` or quota cap never breaks your weekly batch:
+
+1. Copy `.env.example` to `.env` (or `~/.fiblets/.env`) and add 2–3 free API keys (e.g., `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`, and/or `GEMINI_API_KEY`).
+2. Test every configured key and latency in 1 command:
+   ```bash
+   python3 scripts/generate_batch.py --test-providers
+   ```
+3. Run a dry-run episode generation without modifying `state/history.json`:
+   ```bash
+   python3 scripts/generate_batch.py --count 1 --dry-run
+   ```

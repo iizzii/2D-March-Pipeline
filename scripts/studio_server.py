@@ -259,20 +259,13 @@ def batch_worker(count: int, mock: bool, auto_publish: bool) -> None:
 
 
 def apply_ai_remake(ep_dict: dict[str, Any], suggestion: str) -> dict[str, Any]:
-    """Use Gemini to revise camera angles, poses, lighting, or dialogue based on user suggestion."""
+    """Use configured multi-provider LLM router to revise camera angles, poses, lighting, or dialogue."""
     load_dotenv(ROOT / ".env", override=True)
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY missing in .env (needed for AI text/director suggestions; direct shot dropdown edits work offline)")
-    from google import genai
-    from google.genai import types
+    import llm_router
 
-    client = genai.Client(api_key=api_key)
-    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     world = ep_dict["world"]
     anchors = ", ".join(gb.WORLD_ANCHORS[world])
 
-    # Strip word timing arrays & frame numbers so Gemini gets a compact, clean prompt
     compact = {
         "title": ep_dict.get("title", ""),
         "premise_summary": ep_dict.get("title", "Viral animated short"),
@@ -296,37 +289,18 @@ def apply_ai_remake(ep_dict: dict[str, Any], suggestion: str) -> dict[str, Any]:
         "while keeping the rest of the episode intact and keeping total words between 150 and 215.\n\n"
         + gb.build_json_schema_instructions()
     )
-
-    models = gb.gemini_model_chain()
-    last_err: Optional[Exception] = None
-    extra = ""
-    for attempt in range(1, 6):
-        cur_model = models[(attempt - 1) % len(models)]
-        try:
-            log_line(f"Calling Gemini ({cur_model}) for AI remake (attempt {attempt}/5)...")
-            resp = client.models.generate_content(
-                model=cur_model,
-                contents=f"USER FEEDBACK / SUGGESTION:\n{suggestion}\n\nCURRENT EPISODE JSON:\n{json.dumps(compact)}{extra}",
-                config=types.GenerateContentConfig(
-                    system_instruction=sys_prompt,
-                    response_mime_type="application/json",
-                    temperature=0.45,
-                ),
-            )
-            gen = gb.GeneratedEpisode.model_validate_json(resp.text)
-            rebuilt = gb.build_episode_json(gen, ep_dict["episode_id"])
-            rebuilt.pop("_history_meta", None)
-            log_line(f"AI remake succeeded via {cur_model}")
-            return rebuilt
-        except Exception as exc:
-            last_err = exc
-            err_s = str(exc)
-            if any(code in err_s for code in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "404")):
-                log_line(f"{cur_model} busy ({err_s[:80]}), failing over to next model...")
-                time.sleep(1.5)
-            else:
-                extra = f"\nPrevious JSON failed validation: {exc}. Return fixed JSON."
-    raise RuntimeError(f"AI remake failed after 5 attempts across fallback models: {last_err}")
+    user_prompt = f"USER FEEDBACK / SUGGESTION:\n{suggestion}\n\nCURRENT EPISODE JSON:\n{json.dumps(compact)}"
+    gen, meta = llm_router.generate_validated_json(
+        system_prompt=sys_prompt,
+        user_prompt=user_prompt,
+        model_cls=gb.GeneratedEpisode,
+        temperature=0.45,
+        max_tokens=5500,
+    )
+    rebuilt = gb.build_episode_json(gen, ep_dict["episode_id"])
+    rebuilt.pop("_history_meta", None)
+    log_line(f"AI remake succeeded via {meta['provider']} ({meta['model']})")
+    return rebuilt
 
 
 def remake_worker(batch_name: str, episode_id: str, suggestion: str, shots_patch: Optional[list[dict[str, Any]]]) -> None:
@@ -533,11 +507,10 @@ def generate_director_suggestions(ep_json_path: Path, use_ai: bool = True) -> li
     suggestions = build_heuristic_suggestions(ep)
 
     load_dotenv(ROOT / ".env", override=True)
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if use_ai and api_key and api_key != "your_gemini_api_key_here":
+    import llm_router
+
+    if use_ai and llm_router.get_provider_configs():
         try:
-            from google import genai
-            from google.genai import types
             from pydantic import BaseModel, Field
 
             class SuggestionItem(BaseModel):
@@ -549,8 +522,6 @@ def generate_director_suggestions(ep_json_path: Path, use_ai: bool = True) -> li
             class ReviewList(BaseModel):
                 suggestions: list[SuggestionItem] = Field(min_length=3, max_length=5)
 
-            client = genai.Client(api_key=api_key)
-            model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
             compact_shots = [
                 {
                     "id": s["id"],
@@ -565,23 +536,19 @@ def generate_director_suggestions(ep_json_path: Path, use_ai: bool = True) -> li
                 }
                 for s in ep.get("shots", [])
             ]
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=(
+            parsed, meta = llm_router.generate_validated_json(
+                system_prompt='Return STRICT JSON: {"suggestions":[{"category":"Camera|Pacing|Visual FX|Lighting|Story","title":"...","reason":"...","prompt":"..."}]} (3 to 5 items).',
+                user_prompt=(
                     f"Review this animated vertical Short (world={ep.get('world')}, title={ep.get('title')}) "
-                    "and return 4 high-impact, specific, actionable suggestions referencing exact shot IDs (s01..s23) "
-                    "to improve camera movement, pacing, visual rigs/gags, lighting contrast, or hook/payoff:\n"
+                    "and return 4 high-impact, specific, actionable suggestions referencing exact shot IDs (s01..s24):\n"
                     + json.dumps(compact_shots)
                 ),
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=ReviewList,
-                    temperature=0.6,
-                ),
+                model_cls=ReviewList,
+                temperature=0.6,
+                max_tokens=1600,
             )
-            parsed = ReviewList.model_validate_json(resp.text)
             suggestions = [x.model_dump() for x in parsed.suggestions]
-            log_line(f"Generated {len(suggestions)} AI Director suggestions for {ep.get('episode_id')}")
+            log_line(f"Generated {len(suggestions)} AI Director suggestions via {meta['provider']} for {ep.get('episode_id')}")
         except Exception as exc:
             log_line(f"AI suggestions fallback to heuristics ({exc})")
 
@@ -649,14 +616,16 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         if path == "/api/state":
             load_dotenv(ROOT / ".env", override=True)
-            key = os.getenv("GEMINI_API_KEY", "").strip()
-            has_gemini = bool(key and key != "your_gemini_api_key_here")
+            import llm_router
+
+            active_providers = list(llm_router.get_provider_configs().keys())
             queue = json.loads((ROOT / "state" / "queue.json").read_text()) if (ROOT / "state" / "queue.json").exists() else {"items": []}
             with JOB_LOCK:
                 job_copy = dict(JOB_STATE)
                 job_copy["logs"] = list(JOB_STATE["logs"])
             self.send_json({
-                "has_gemini": has_gemini,
+                "has_gemini": len(active_providers) > 0,
+                "active_providers": active_providers,
                 "job": job_copy,
                 "batches": collect_batches(),
                 "queue_count": sum(1 for x in queue.get("items", []) if x.get("youtube", {}).get("status") == "queued"),
